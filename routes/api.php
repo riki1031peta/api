@@ -12,6 +12,7 @@ use App\Http\Controllers\LineAuthController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\AiRecommendController;
 use App\Http\Controllers\DopaController;
+use App\Http\Controllers\BlogViewController;
 use Illuminate\Http\Request;
 
 Route::get('/test', function () {
@@ -88,6 +89,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/dopa', [DopaController::class, 'show']);
     Route::patch('/dopa', [DopaController::class, 'update']);
 
+    Route::get('/blogs/{blog}/views/stats', [BlogViewController::class, 'stats']);
+    Route::get('/blogs/{blog}/views/visitors', [BlogViewController::class, 'visitors']);
+
 });
 
 Route::get('/blogs', [BlogController::class, 'index']);
@@ -102,6 +106,9 @@ Route::post(
     '/ai/recommend',
     [AiRecommendController::class, 'recommend']
 )->middleware('throttle:5,1');
+
+Route::post('/blogs/{blog}/views', [BlogViewController::class, 'store'])
+    ->middleware('throttle:60,1');
 
 // Route::post('/admin/login', [AdminAuthController::class, 'login']);
 ?>
