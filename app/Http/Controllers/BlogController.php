@@ -161,7 +161,7 @@ class BlogController extends Controller
      */
     public function show(Request $request, Blog $blog)
     {
-        // $blog->increment('views');
+        $blog->increment('views');
     
         $blog->refresh();
         $blog->load(['user', 'category']);
