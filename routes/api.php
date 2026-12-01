@@ -13,6 +13,7 @@ use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\AiRecommendController;
 use App\Http\Controllers\DopaController;
 use App\Http\Controllers\BlogViewController;
+use App\Http\Controllers\BookmarkController;
 use Illuminate\Http\Request;
 
 Route::get('/test', function () {
@@ -92,6 +93,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/blogs/{blog}/views/stats', [BlogViewController::class, 'stats']);
     Route::get('/blogs/{blog}/views/visitors', [BlogViewController::class, 'visitors']);
 
+    Route::get('/user/bookmarks', [BookmarkController::class, 'index']);
+    Route::post('/blogs/{blog}/bookmark', [BookmarkController::class, 'store']);
+    Route::delete('/blogs/{blog}/bookmark', [BookmarkController::class, 'destroy']);
 });
 
 Route::get('/blogs', [BlogController::class, 'index']);
