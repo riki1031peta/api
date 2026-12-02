@@ -74,7 +74,7 @@ class BlogViewController extends Controller
      */
     public function stats(Request $request, Blog $blog)
     {
-        $this->ensureAdmin($request);
+        // $this->ensureAdmin($request);
         $this->authorize('update', $blog);
 
         $logs = $blog->viewLogs();
@@ -92,7 +92,7 @@ class BlogViewController extends Controller
      */
     public function visitors(Request $request, Blog $blog)
     {
-        $this->ensureAdmin($request);
+        // $this->ensureAdmin($request);
         $this->authorize('update', $blog);
 
         // ログインユーザー：ユーザーごとに集計
