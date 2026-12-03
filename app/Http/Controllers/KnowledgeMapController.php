@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\BlogEmbedding;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class KnowledgeMapController extends Controller
 {
@@ -19,7 +20,9 @@ class KnowledgeMapController extends Controller
             return [
                 'id' => (string) $item->blog_id,
                 'title' => $item->blog->title,
-                'thumbnail' => $item->blog->thumbnail,
+                'thumbnail' => $item->blog->thumbnail
+                    ? Storage::disk('public')->url($item->blog->thumbnail)
+                    : null,
             ];
         })->values();
 
