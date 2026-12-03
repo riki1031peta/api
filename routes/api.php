@@ -14,6 +14,7 @@ use App\Http\Controllers\AiRecommendController;
 use App\Http\Controllers\DopaController;
 use App\Http\Controllers\BlogViewController;
 use App\Http\Controllers\BookmarkController;
+use App\Http\Controllers\KnowledgeMapController;
 use Illuminate\Http\Request;
 
 Route::get('/test', function () {
@@ -113,6 +114,8 @@ Route::post(
 
 Route::post('/blogs/{blog}/views', [BlogViewController::class, 'store'])
     ->middleware('throttle:60,1');
+
+Route::get('/knowledge-map', [KnowledgeMapController::class, 'index']);
 
 // Route::post('/admin/login', [AdminAuthController::class, 'login']);
 ?>

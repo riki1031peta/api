@@ -130,4 +130,44 @@ class GeminiService
             $response->json('candidates.0.content.parts.0.text')
         );
     }
+
+    public function embedBlog($blog): array
+    {
+        $content = html_entity_decode(
+            strip_tags($blog->content),
+            ENT_QUOTES | ENT_HTML5,
+            'UTF-8'
+        );
+
+        $text = "記事タイトル: {$blog->title}\n\n本文:\n{$content}";
+
+        // 長すぎる記事はひとまず文字数を制限
+        $text = mb_substr($text, 0, 12000);
+
+        $response = Http::retry(3, 1000, throw: false)
+            ->withHeaders([
+                'x-goog-api-key' => config('services.gemini.api_key'),
+            ])
+            ->post(
+                'https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-2:embedContent',
+                [
+                    'content' => [
+                        'parts' => [
+                            ['text' => $text],
+                        ],
+                    ],
+                    'output_dimensionality' => 768,
+                ]
+            );
+
+        $response->throw();
+
+        $embedding = $response->json('embedding.values');
+
+        if (!is_array($embedding) || count($embedding) !== 768) {
+            throw new \RuntimeException('Gemini embeddingの取得に失敗しました。');
+        }
+
+        return $embedding;
+    }
 }
