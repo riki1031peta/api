@@ -117,5 +117,13 @@ Route::post('/blogs/{blog}/views', [BlogViewController::class, 'store'])
 
 Route::get('/knowledge-map', [KnowledgeMapController::class, 'index']);
 
+Route::get('/thumbnails/{filename}', function (string $filename) {
+    $path = "blogs/{$filename}";
+    abort_unless(Storage::disk('public')->exists($path), 404);
+
+    return Storage::disk('public')->response($path, null, [
+        'Cache-Control' => 'public, max-age=86400',
+    ]);
+});
 // Route::post('/admin/login', [AdminAuthController::class, 'login']);
 ?>
