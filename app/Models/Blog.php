@@ -58,6 +58,15 @@ class Blog extends Model
         return $blog;
     }
 
+    /**
+     * 閲覧数を増やす。
+     * updated_at はサイトマップや構造化データの「更新日」に使うため、閲覧では変えない。
+     */
+    public function addView(): void
+    {
+        static::withoutTimestamps(fn () => $this->increment('views'));
+    }
+
     public function viewLogs(): HasMany
     {
         return $this->hasMany(BlogView::class);

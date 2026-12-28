@@ -66,7 +66,7 @@ class BlogViewController extends Controller
             'viewed_at'  => now(),
         ]);
 
-        $blog->increment('views');
+        $blog->addView();
 
         return response()->noContent();
     }
