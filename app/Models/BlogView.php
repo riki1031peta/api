@@ -10,6 +10,7 @@ class BlogView extends Model
         'blog_id',
         'user_id',
         'visitor_id',
+        'referrer',
         'viewed_at',
     ];
 

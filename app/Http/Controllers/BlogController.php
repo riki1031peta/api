@@ -36,9 +36,12 @@ class BlogController extends Controller
             'thumbnail' => $request->file('thumbnail')?->getClientOriginalName(),
         ]);
     
+        $isDraft = $request->boolean('draft');
+
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
-            'content' => ['required', 'string'],
+            'content' => [$isDraft ? 'nullable' : 'required', 'string'],
+            'draft' => ['nullable', 'boolean'],
             'author' => ['nullable', 'string', 'max:100'],
             'thumbnail' => [
                 'nullable',
@@ -81,17 +84,37 @@ class BlogController extends Controller
 
         $blog = $user->blogs()->create([
             'title' => $validated['title'],
-            'content' => $validated['content'],
+            'content' => $validated['content'] ?? '',
             'author' => $validated['author'] ?? null,
             'thumbnail' => $thumbnailPath,
             'category_id' => $validated['category_id'] ?? null,
             'seriousness' => $validated['seriousness'] ?? null,
+            'published_at' => $isDraft ? null : now(),
         ]);
 
         \Log::info('BLOG STORE CREATE OK', [
             'blog_id' => $blog->id,
         ]);
 
+        if (!$isDraft) {
+            $this->announce($blog, $user, $lineMessageService, $geminiService, $dopaService);
+        }
+
+        return response()->json($blog, 201);
+    }
+
+    /**
+     * 公開時の処理（LINE通知・AIコメント・ドパの経験値）。
+     * 下書き保存では呼ばず、公開したときに1回だけ呼ぶ。
+     */
+    private function announce(
+        Blog $blog,
+        User $user,
+        LineMessageService $lineMessageService,
+        GeminiService $geminiService,
+        DopaService $dopaService,
+    ): void
+    {
         $users = User::whereNotNull('line_user_id')
             ->where('id', '!=', $user->id)
             ->get();
@@ -132,13 +155,24 @@ class BlogController extends Controller
             'blog_created',
             $blog
         );
+    }
 
-        return response()->json($blog, 201);
+    /**
+     * 自分の下書き一覧
+     */
+    public function drafts(Request $request)
+    {
+        return $request->user()
+            ->blogs()
+            ->whereNull('published_at')
+            ->with('category')
+            ->latest('updated_at')
+            ->get();
     }
 
     public function index(Request $request)
     {
-        $query = Blog::with(['user', 'category']);
+        $query = Blog::published()->with(['user', 'category']);
 
         if ($request->filled('q')) {
             $keyword = $request->input('q');
@@ -153,7 +187,7 @@ class BlogController extends Controller
             $query->where('category_id', $request->input('category_id'));
         }
     
-        return $query->latest()->get();
+        return $query->latest('published_at')->get();
     }
 
     /**
@@ -161,7 +195,9 @@ class BlogController extends Controller
      */
     public function show(Request $request, Blog $blog)
     {
-        $blog->increment('views');
+        if (!$blog->isDraft()) {
+            $blog->increment('views');
+        }
     
         $blog->refresh();
         $blog->load(['user', 'category']);
@@ -185,13 +221,26 @@ class BlogController extends Controller
     /**
      * ブログ更新
      */
-    public function update(Request $request, Blog $blog)
+    public function update(
+        Request $request,
+        Blog $blog,
+        LineMessageService $lineMessageService,
+        GeminiService $geminiService,
+        DopaService $dopaService,
+    )
     {
         $this->authorize('update', $blog);
 
+        // draft=0 が明示されたときだけ公開する。公開済みの記事は下書きに戻さない
+        $isPublishing = $blog->isDraft()
+            && $request->has('draft')
+            && !$request->boolean('draft');
+        $isDraft = $blog->isDraft() && !$isPublishing;
+
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
-            'content' => ['required', 'string'],
+            'content' => [$isDraft ? 'nullable' : 'required', 'string'],
+            'draft' => ['nullable', 'boolean'],
             'author' => ['nullable', 'string', 'max:100'],
             // 'thumbnail' => [
             //     'nullable',
@@ -225,7 +274,18 @@ class BlogController extends Controller
         }
     
 
+        unset($validated['draft']);
+        $validated['content'] ??= '';
+
+        if ($isPublishing) {
+            $validated['published_at'] = now();
+        }
+
         $blog->update($validated);
+
+        if ($isPublishing) {
+            $this->announce($blog, $request->user(), $lineMessageService, $geminiService, $dopaService);
+        }
 
         return response()->json($blog);
     }
