@@ -15,6 +15,7 @@ use App\Http\Controllers\DopaController;
 use App\Http\Controllers\BlogViewController;
 use App\Http\Controllers\AnalyticsController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\DopaTalkController;
 use App\Http\Controllers\BookmarkController;
 use App\Http\Controllers\KnowledgeMapController;
 use Illuminate\Http\Request;
@@ -96,6 +97,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/dopa', [DopaController::class, 'show']);
     Route::patch('/dopa', [DopaController::class, 'update']);
 
+    Route::post('/users/{user}/dopa-talk', [DopaTalkController::class, 'store'])
+        ->middleware('throttle:5,1');
+    Route::delete('/dopa-talks/{dopaTalk}', [DopaTalkController::class, 'destroy']);
+
     Route::get('/blogs/{blog}/views/stats', [BlogViewController::class, 'stats']);
     Route::get('/blogs/{blog}/views/visitors', [BlogViewController::class, 'visitors']);
 
@@ -112,6 +117,9 @@ Route::get('/blogs/{blog}', [BlogController::class, 'show']);
 // Route::post('/blogs', [BlogController::class, 'store']);
 Route::put('/blogs/{blog}', [BlogController::class, 'update']);
 Route::delete('/blogs/{blog}', [BlogController::class, 'destroy']);
+
+Route::get('/dopa-talks', [DopaTalkController::class, 'index']);
+Route::get('/dopa-talks/{id}', [DopaTalkController::class, 'show'])->whereNumber('id');
 
 Route::get('/sitemap-routes', [SitemapController::class, 'index']);
 
