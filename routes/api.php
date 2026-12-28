@@ -54,6 +54,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/blogs', [BlogController::class, 'store']);
     Route::post('/logout', [UserController::class, 'logout']);
     Route::get('/user', [UserController::class, 'me']);
+    Route::patch('/user/profile-settings', [ProfileController::class, 'updateSettings']);
 
     Route::post('/blogs/{blog}/favorite', [FavoriteController::class, 'store']);
     Route::delete('/blogs/{blog}/favorite', [FavoriteController::class, 'destroy']);
