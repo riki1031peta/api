@@ -37,7 +37,7 @@ class ProfileTest extends TestCase
             ->assertJsonPath('blogs_count', 1)
             ->assertJsonPath('favorites_count', 1);
 
-        foreach ([$user->email, 'line-secret', '下書き'] as $secret) {
+        foreach ([$user->email, 'line-secret', '下書き', 'ドパ太郎'] as $secret) {
             $this->assertStringNotContainsString($secret, json_encode($response->json(), JSON_UNESCAPED_UNICODE));
         }
 
