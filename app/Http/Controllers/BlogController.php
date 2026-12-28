@@ -196,7 +196,7 @@ class BlogController extends Controller
     public function show(Request $request, Blog $blog)
     {
         if (!$blog->isDraft()) {
-            $blog->increment('views');
+            $blog->addView();
         }
     
         $blog->refresh();
