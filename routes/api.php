@@ -18,6 +18,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\DopaTalkController;
 use App\Http\Controllers\BookmarkController;
 use App\Http\Controllers\KnowledgeMapController;
+use App\Http\Controllers\TiktokLinkController;
 use Illuminate\Http\Request;
 
 Route::get('/test', function () {
@@ -89,6 +90,8 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     Route::post('/blog-images', [BlogImageController::class, 'store']);
+    Route::get('/tiktok-link', [TiktokLinkController::class, 'show'])
+        ->middleware('throttle:20,1');
 
     Route::post('/categories', [CategoryController::class, 'store']);
     Route::put('/categories/{category}', [CategoryController::class, 'update']);
