@@ -15,6 +15,9 @@ class UserController extends Controller
         'youtube' => '#^https://(((www|m)\.)?youtube\.com|youtu\.be)/#i',
         'github' => '#^https://(www\.)?github\.com/#i',
         'website' => null,
+        // プレイリスト（プロフィールに公式プレーヤーで表示する）
+        'spotify' => '~^https://open\.spotify\.com/(intl-[a-z-]+/)?playlist/[A-Za-z0-9]+/?(\?|\z)~',
+        'apple_music' => '~^https://music\.apple\.com/[a-z]{2}/playlist/([^/?#]+/)?pl\.[A-Za-z0-9-]+/?(\?|\z)~',
     ];
 
     private function socialLinkRules(): array
@@ -24,7 +27,8 @@ class UserController extends Controller
                 "social_links.{$key}" => [
                     'nullable',
                     'string',
-                    'max:255',
+                    // Apple Musicは、日本語のプレイリスト名がURLに入って長くなる
+                    $key === 'apple_music' ? 'max:1000' : 'max:255',
                     'url:https',
                     ...($pattern ? ["regex:{$pattern}"] : []),
                 ],
@@ -131,6 +135,8 @@ class UserController extends Controller
             ...$this->socialLinkRules(),
         ], [
             'bio.max' => '一言コメントは100文字以内で入力してください。',
+            'social_links.spotify.regex' => 'SpotifyのプレイリストのURL（https://open.spotify.com/playlist/...）を入力してください。',
+            'social_links.apple_music.regex' => 'Apple MusicのプレイリストのURL（https://music.apple.com/jp/playlist/...）を入力してください。',
             'social_links.*.url' => 'リンクは https:// から始まるURLで入力してください。',
             'social_links.*.regex' => 'リンクのURLが、選んだSNSのものではないようです。',
             'social_links.*.max' => 'リンクのURLが長すぎます。',

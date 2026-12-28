@@ -87,8 +87,29 @@ class ProfileTest extends TestCase
             'other host' => [['x' => 'https://evil.example/x.com/']],
             'lookalike' => [['x' => 'https://x.com.evil.example/a']],
             'userinfo' => [['github' => 'https://github.com@evil.example/']],
+            'spotify track' => [['spotify' => 'https://open.spotify.com/track/abc123']],
+            'spotify lookalike' => [['spotify' => 'https://open.spotify.com.evil.example/playlist/abc123']],
+            'spotify path' => [['spotify' => 'https://open.spotify.com/playlist/abc/../../x']],
+            'apple library' => [['apple_music' => 'https://music.apple.com/jp/library/playlist/p.abc']],
+            'apple lookalike' => [['apple_music' => 'https://evil.example/music.apple.com/jp/playlist/pl.u-abc']],
             'unknown key' => [['foo' => 'https://example.com']],
         ];
+    }
+
+    public function test_playlists_can_be_saved_and_are_public(): void
+    {
+        $user = User::factory()->create();
+        $links = [
+            'spotify' => 'https://open.spotify.com/intl-ja/playlist/37i9dQZF1DXcBWIGoYBM5M?si=abc_123',
+            'apple_music' => 'https://music.apple.com/jp/playlist/' . str_repeat('%E3%81%82', 40) . '/pl.u-aB1-xyz',
+        ];
+
+        $this->save($user, ['social_links' => $links])->assertOk();
+        $this->getJson("/api/users/{$user->id}/profile")->assertJsonPath('social_links', $links);
+
+        $this->save($user, ['social_links' => ['spotify' => 'https://spotify.link/abc']])
+            ->assertUnprocessable()
+            ->assertJsonFragment(['SpotifyのプレイリストのURL（https://open.spotify.com/playlist/...）を入力してください。']);
     }
 
     public function test_long_bio_is_rejected(): void
