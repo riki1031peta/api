@@ -31,9 +31,6 @@ Route::get('/test', function () {
 // Route::get('/clothes', [ClothController::class, 'index']);
 Route::get('/users', [UserController::class, 'index']);
 Route::get('/users/{user}', [UserController::class, 'show']);
-Route::post('/users', [UserController::class, 'store']);
-Route::put('/users/{user}', [UserController::class, 'update']);
-Route::delete('/users/{user}', [UserController::class, 'destroy']);
 
 // ログイン系
 Route::post('/register', [UserController::class, 'register']);
@@ -44,6 +41,10 @@ Route::get('/line/callback', [LineAuthController::class, 'callback']);
 Route::get('/categories', [CategoryController::class, 'index']);
 
 Route::middleware('auth:sanctum')->group(function () {
+    Route::post('/users', [UserController::class, 'store']);
+    Route::put('/users/{user}', [UserController::class, 'update']);
+    Route::delete('/users/{user}', [UserController::class, 'destroy']);
+
     Route::post('/line/test', [LineNotificationController::class, 'test']);
     Route::get('/line/connect', [LineAuthController::class, 'connect']);
 

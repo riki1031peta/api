@@ -63,7 +63,24 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        ...self::PRIVATE_FIELDS,
     ];
+
+    /**
+     * 本人と管理者にだけ返す項目。
+     * 記事やコメントに付くユーザー情報から漏れないよう、標準では非表示にする。
+     */
+    private const PRIVATE_FIELDS = [
+        'email',
+        'email_verified_at',
+        'role',
+        'line_user_id',
+    ];
+
+    public function withPrivateFields(): static
+    {
+        return $this->makeVisible(self::PRIVATE_FIELDS);
+    }
 
     /**
      * Get the attributes that should be cast.
