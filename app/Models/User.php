@@ -53,6 +53,8 @@ class User extends Authenticatable
         'icon',
         'role',
         'line_user_id',
+        'bio',
+        'social_links',
     ];
 
     /**
@@ -92,6 +94,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'social_links' => 'array',
         ];
     }
 
