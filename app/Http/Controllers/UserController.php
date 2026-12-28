@@ -8,6 +8,30 @@ use Illuminate\Support\Facades\Auth;
 
 class UserController extends Controller
 {
+    /** プロフィールに載せられるリンクと、許可するURL（nullはhttpsなら自由） */
+    private const SOCIAL_LINK_PATTERNS = [
+        'x' => '#^https://((www|mobile)\.)?(x|twitter)\.com/#i',
+        'instagram' => '#^https://(www\.)?instagram\.com/#i',
+        'youtube' => '#^https://(((www|m)\.)?youtube\.com|youtu\.be)/#i',
+        'github' => '#^https://(www\.)?github\.com/#i',
+        'website' => null,
+    ];
+
+    private function socialLinkRules(): array
+    {
+        return collect(self::SOCIAL_LINK_PATTERNS)
+            ->mapWithKeys(fn ($pattern, $key) => [
+                "social_links.{$key}" => [
+                    'nullable',
+                    'string',
+                    'max:255',
+                    'url:https',
+                    ...($pattern ? ["regex:{$pattern}"] : []),
+                ],
+            ])
+            ->all();
+    }
+
     // ユーザー一覧
     public function index(Request $request)
     {
@@ -102,7 +126,20 @@ class UserController extends Controller
             'email' => ['required', 'email', 'max:255', 'unique:users,email,' . $user->id],
             'icon' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp,heic,heif', 'max:5120'],
             'password' => ['nullable', 'string', 'confirmed', 'min:8'],
+            'bio' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'social_links' => ['sometimes', 'array:' . implode(',', array_keys(self::SOCIAL_LINK_PATTERNS))],
+            ...$this->socialLinkRules(),
+        ], [
+            'bio.max' => '一言コメントは100文字以内で入力してください。',
+            'social_links.*.url' => 'リンクは https:// から始まるURLで入力してください。',
+            'social_links.*.regex' => 'リンクのURLが、選んだSNSのものではないようです。',
+            'social_links.*.max' => 'リンクのURLが長すぎます。',
         ]);
+
+        if (array_key_exists('social_links', $validated)) {
+            // 空欄のリンクは保存しない
+            $validated['social_links'] = array_filter($validated['social_links']) ?: null;
+        }
 
         if ($request->hasFile('icon')) {
             $validated['icon'] = $request->file('icon')->store('users/icons', 'public');

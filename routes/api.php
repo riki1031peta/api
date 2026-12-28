@@ -14,6 +14,7 @@ use App\Http\Controllers\AiRecommendController;
 use App\Http\Controllers\DopaController;
 use App\Http\Controllers\BlogViewController;
 use App\Http\Controllers\AnalyticsController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\BookmarkController;
 use App\Http\Controllers\KnowledgeMapController;
 use Illuminate\Http\Request;
@@ -32,6 +33,7 @@ Route::get('/test', function () {
 // Route::get('/clothes', [ClothController::class, 'index']);
 Route::get('/users', [UserController::class, 'index']);
 Route::get('/users/{user}', [UserController::class, 'show']);
+Route::get('/users/{user}/profile', [ProfileController::class, 'show']);
 
 // ログイン系
 Route::post('/register', [UserController::class, 'register']);

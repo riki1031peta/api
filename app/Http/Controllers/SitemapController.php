@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Blog;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 
 class SitemapController extends Controller
@@ -18,6 +19,11 @@ class SitemapController extends Controller
             ];
         });
 
-        return response()->json($urls);
+        // 記事を公開している人のプロフィールだけ載せる
+        $profiles = User::whereHas('blogs', fn ($query) => $query->published())
+            ->pluck('id')
+            ->map(fn ($id) => ['loc' => "/users/{$id}"]);
+
+        return response()->json($urls->concat($profiles));
     }
 }
