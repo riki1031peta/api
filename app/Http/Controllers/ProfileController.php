@@ -30,8 +30,8 @@ class ProfileController extends Controller
             'bio' => $user->bio,
             // 空のときも {} で返す
             'social_links' => (object) ($user->social_links ?? []),
+            // ドパの名前は公開しない
             'dopa' => $dopa ? [
-                'name' => $dopa->name,
                 'level' => $dopa->level,
                 'stage' => $dopa->stage,
                 'stage_name' => $dopaService->stageName($dopa->stage),
