@@ -55,6 +55,7 @@ class User extends Authenticatable
         'line_user_id',
         'bio',
         'social_links',
+        ...self::PROFILE_SETTINGS,
     ];
 
     /**
@@ -68,11 +69,21 @@ class User extends Authenticatable
         ...self::PRIVATE_FIELDS,
     ];
 
+    /** プロフィールの項目を公開するかどうかの設定 */
+    public const PROFILE_SETTINGS = [
+        'show_last_login',
+        'show_recent_views',
+        'show_favorite_author',
+        'show_recent_comments',
+    ];
+
     /**
      * 本人と管理者にだけ返す項目。
      * 記事やコメントに付くユーザー情報から漏れないよう、標準では非表示にする。
      */
     private const PRIVATE_FIELDS = [
+        'last_login_at',
+        ...self::PROFILE_SETTINGS,
         'email',
         'email_verified_at',
         'role',
@@ -95,6 +106,8 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'social_links' => 'array',
+            'last_login_at' => 'datetime',
+            ...array_fill_keys(self::PROFILE_SETTINGS, 'boolean'),
         ];
     }
 

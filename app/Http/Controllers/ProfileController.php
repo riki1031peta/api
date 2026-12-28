@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Favorite;
 use App\Models\User;
 use App\Services\DopaService;
+use App\Services\ProfileActivityService;
+use Illuminate\Http\Request;
 
 class ProfileController extends Controller
 {
@@ -12,7 +14,7 @@ class ProfileController extends Controller
      * 公開プロフィール（未ログインでも見られる）。
      * 個人情報を誤って出さないよう、返す項目をここで明示する。
      */
-    public function show(User $user, DopaService $dopaService)
+    public function show(User $user, DopaService $dopaService, ProfileActivityService $activityService)
     {
         $blogs = $user->blogs()
             ->published()
@@ -40,6 +42,21 @@ class ProfileController extends Controller
             'blogs' => $blogs,
             'blogs_count' => $blogs->count(),
             'favorites_count' => Favorite::whereIn('blog_id', $blogs->modelKeys())->count(),
+            'activity' => $activityService->for($user),
         ]);
+    }
+
+    /**
+     * プロフィールに載せる項目の切り替え（本人のみ）
+     */
+    public function updateSettings(Request $request)
+    {
+        $validated = $request->validate(
+            array_fill_keys(User::PROFILE_SETTINGS, ['sometimes', 'required', 'boolean'])
+        );
+
+        $request->user()->update($validated);
+
+        return response()->json($request->user()->only(User::PROFILE_SETTINGS));
     }
 }
