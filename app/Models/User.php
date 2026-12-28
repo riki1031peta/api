@@ -75,6 +75,7 @@ class User extends Authenticatable
         'show_recent_views',
         'show_favorite_author',
         'show_recent_comments',
+        'allow_dopa_talks',
     ];
 
     /**
