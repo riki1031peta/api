@@ -9,9 +9,14 @@ use Illuminate\Support\Facades\Auth;
 class UserController extends Controller
 {
     // ユーザー一覧
-    public function index()
+    public function index(Request $request)
     {
         $users = User::latest()->get();
+
+        if ($request->user()?->isAdmin()) {
+            $users->each->withPrivateFields();
+        }
+
         return response()->json($users);
     }
 
@@ -21,9 +26,11 @@ class UserController extends Controller
         return response()->json($user);
     }
 
-    // ユーザー作成
+    // ユーザー作成（管理者だけ。一般の会員登録は register）
     public function store(Request $request)
     {
+        abort_unless($request->user()->isAdmin(), 403);
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
@@ -33,7 +40,7 @@ class UserController extends Controller
 
         $user = User::create($validated);
 
-        return response()->json($user, 201);
+        return response()->json($user->withPrivateFields(), 201);
     }
 
     public function register(Request $request)
@@ -60,7 +67,7 @@ class UserController extends Controller
     
         return response()->json([
             'message' => '会員登録が完了しました。',
-            'user' => $user,
+            'user' => $user->withPrivateFields(),
         ], 201);
     }
 
@@ -111,13 +118,15 @@ class UserController extends Controller
 
         return response()->json([
             'message' => 'ユーザー情報を更新しました。',
-            'user' => $user->fresh(),
+            'user' => $user->fresh()->withPrivateFields(),
         ]);
     }
 
-    // ユーザー削除
-    public function destroy(User $user)
+    // ユーザー削除（管理者だけ）
+    public function destroy(Request $request, User $user)
     {
+        abort_unless($request->user()->isAdmin(), 403);
+
         $user->delete();
 
         return response()->json([
@@ -142,7 +151,7 @@ class UserController extends Controller
 
         return response()->json([
             'message' => 'ログインしました。',
-            'user' => Auth::user(),
+            'user' => Auth::user()->withPrivateFields(),
         ]);
     }
 
@@ -160,6 +169,6 @@ class UserController extends Controller
 
     public function me(Request $request)
     {
-        return response()->json($request->user());
+        return response()->json($request->user()->withPrivateFields());
     }
 }
