@@ -24,6 +24,7 @@ class BlogViewController extends Controller
     {
         $data = $request->validate([
             'visitor_id' => ['required', 'uuid'],
+            'referrer' => ['nullable', 'string', 'max:255'],
         ]);
 
         // ボットは記録しない
@@ -61,6 +62,7 @@ class BlogViewController extends Controller
             'blog_id'    => $blog->id,
             'user_id'    => $user?->id,
             'visitor_id' => $data['visitor_id'],
+            'referrer'   => $data['referrer'] ?? null,
             'viewed_at'  => now(),
         ]);
 

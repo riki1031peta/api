@@ -9,7 +9,7 @@ class SitemapController extends Controller
 {
     public function index(): JsonResponse
     {
-        $blogs = Blog::select('id', 'updated_at')->get();
+        $blogs = Blog::published()->select('id', 'updated_at')->get();
 
         $urls = $blogs->map(function ($blog) {
             return [

@@ -21,7 +21,7 @@ class GenerateBlogEmbeddings extends Command
         $limit = (int) $this->option('limit');
         $force = (bool) $this->option('force');
 
-        $query = Blog::query()->orderBy('id');
+        $query = Blog::published()->orderBy('id');
 
         if ($limit > 0) {
             $query->limit($limit);

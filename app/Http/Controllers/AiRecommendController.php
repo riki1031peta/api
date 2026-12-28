@@ -16,8 +16,9 @@ class AiRecommendController extends Controller
             'message' => ['required', 'string', 'max:500'],
         ]);
 
-        $blogs = Blog::with('category')
-            ->latest()
+        $blogs = Blog::published()
+            ->with('category')
+            ->latest('published_at')
             // ->limit(50)
             ->get();
 

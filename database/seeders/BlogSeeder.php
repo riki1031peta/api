@@ -15,12 +15,14 @@ class BlogSeeder extends Seeder
     {
         Blog::create([
             'title' => '初めての記事',
-            'content' => 'これはテスト記事です。'
+            'content' => 'これはテスト記事です。',
+            'published_at' => now(),
         ]);
     
         Blog::create([
             'title' => 'Nuxtについて',
-            'content' => 'Nuxt3はとても便利です。'
+            'content' => 'Nuxt3はとても便利です。',
+            'published_at' => now(),
         ]);
     }
 }

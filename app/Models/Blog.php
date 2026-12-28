@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use App\Models\HasFactory;
 // use App\Models\Admin;
@@ -21,7 +22,46 @@ class Blog extends Model
         'category',
         'seriousness',
         'category_id',
+        'published_at',
     ];
+
+    protected $casts = [
+        'published_at' => 'datetime',
+    ];
+
+    /**
+     * 公開済みの記事だけに絞る
+     */
+    public function scopePublished(Builder $query): void
+    {
+        $query->whereNotNull('published_at');
+    }
+
+    public function isDraft(): bool
+    {
+        return $this->published_at === null;
+    }
+
+    /**
+     * URLの {blog} から記事を探す処理。
+     * 下書きは書いた本人以外には存在しないものとして扱う（404）。
+     * 詳細・コメント・いいね・編集など、{blog} を使う全ルートに効く。
+     */
+    public function resolveRouteBinding($value, $field = null)
+    {
+        $blog = parent::resolveRouteBinding($value, $field);
+
+        if ($blog?->isDraft() && (!$blog->user_id || auth()->id() !== $blog->user_id)) {
+            return null;
+        }
+
+        return $blog;
+    }
+
+    public function viewLogs(): HasMany
+    {
+        return $this->hasMany(BlogView::class);
+    }
 
     public function favorites(): HasMany
     {
