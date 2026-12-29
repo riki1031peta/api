@@ -15,6 +15,12 @@ class ProfileActivityTest extends TestCase
 
     private const SETTINGS = ['show_last_login', 'show_recent_views', 'show_favorite_author', 'show_recent_comments'];
 
+    /** すべての項目を公開しているユーザー */
+    private function openUser(): User
+    {
+        return User::factory()->create(array_fill_keys(self::SETTINGS, true));
+    }
+
     private function blogOf(User $author, string $title = 'A', bool $published = true): Blog
     {
         return $author->blogs()->create(['title' => $title, 'content' => 'a', 'published_at' => $published ? now() : null]);
@@ -41,7 +47,7 @@ class ProfileActivityTest extends TestCase
 
     public function test_recent_views_are_the_latest_ten_unique_published_blogs(): void
     {
-        [$user, $author] = User::factory(2)->create();
+        [$user, $author] = [$this->openUser(), User::factory()->create()];
         $blogs = collect(range(1, 12))->map(fn ($i) => $this->blogOf($author, "記事{$i}"));
         $blogs->each(fn ($blog, $i) => $this->recordView($user, $blog, 100 - $i));
         $this->recordView($user, $blogs[0], 1); // 最初の記事をもう一度見た
@@ -56,7 +62,7 @@ class ProfileActivityTest extends TestCase
 
     public function test_favorite_author_is_the_most_viewed_other_person(): void
     {
-        [$user, $a, $b] = User::factory(3)->create();
+        [$user, $a, $b] = [$this->openUser(), ...User::factory(2)->create()];
         $own = $this->blogOf($user);
         $blogA = $this->blogOf($a);
         $this->recordView($user, $this->blogOf($b), 1);
@@ -71,7 +77,7 @@ class ProfileActivityTest extends TestCase
 
     public function test_recent_comments_skip_replies_on_own_blogs(): void
     {
-        [$user, $other] = User::factory(2)->create();
+        [$user, $other] = [$this->openUser(), User::factory()->create()];
         $mine = $this->blogOf($user, '自分の記事');
         $mine2 = $this->blogOf($user, '自分の記事2');
         $theirs = $this->blogOf($other, '相手の記事');
@@ -93,7 +99,7 @@ class ProfileActivityTest extends TestCase
 
     public function test_login_time_is_recorded(): void
     {
-        $user = User::factory()->create();
+        $user = $this->openUser();
         $this->assertNull($this->activity($user)['last_login_at']);
 
         $this->freezeSecond();
@@ -105,7 +111,7 @@ class ProfileActivityTest extends TestCase
         $this->assertNotNull($this->activity($user)['last_login_at']);
     }
 
-    public function test_everything_is_on_by_default_and_each_item_can_be_hidden(): void
+    public function test_everything_is_off_by_default_and_each_item_can_be_shown(): void
     {
         [$user, $other] = User::factory(2)->create();
         $user->forceFill(['last_login_at' => now()])->save();
@@ -116,15 +122,32 @@ class ProfileActivityTest extends TestCase
         $this->patchJson('/api/user/profile-settings', ['show_last_login' => false])->assertUnauthorized();
 
         foreach (['last_login_at', 'recent_views', 'favorite_author', 'recent_comments'] as $i => $key) {
-            $this->assertNotEmpty($this->activity($user)[$key]);
-            $this->actingAs($user->fresh())
-                ->patchJson('/api/user/profile-settings', [self::SETTINGS[$i] => false])
-                ->assertOk()
-                ->assertJsonPath(self::SETTINGS[$i], false);
             $this->assertNull($this->activity($user)[$key]);
+            $this->actingAs($user->fresh())
+                ->patchJson('/api/user/profile-settings', [self::SETTINGS[$i] => true])
+                ->assertOk()
+                ->assertJsonPath(self::SETTINGS[$i], true);
+            $this->assertNotEmpty($this->activity($user)[$key]);
         }
 
         $this->patchJson('/api/user/profile-settings', ['show_last_login' => 'abc'])->assertUnprocessable();
+    }
+
+    public function test_existing_users_are_turned_off_but_dopa_talks_are_kept(): void
+    {
+        $user = $this->openUser();
+        $migration = require database_path('migrations/2026_12_30_000000_turn_off_profile_activity_by_default.php');
+
+        $migration->down();
+        $this->assertTrue(User::factory()->create()->fresh()->show_recent_views);
+
+        $migration->up();
+        foreach ([$user, User::factory()->create()] as $target) {
+            foreach (self::SETTINGS as $setting) {
+                $this->assertFalse($target->fresh()->$setting);
+            }
+            $this->assertTrue($target->fresh()->allow_dopa_talks);
+        }
     }
 
     public function test_settings_and_login_time_do_not_leak_from_other_endpoints(): void
