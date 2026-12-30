@@ -16,6 +16,7 @@ use App\Http\Controllers\BlogViewController;
 use App\Http\Controllers\AnalyticsController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PlaylistController;
+use App\Http\Controllers\ParkController;
 use App\Http\Controllers\DopaTalkController;
 use App\Http\Controllers\BookmarkController;
 use App\Http\Controllers\KnowledgeMapController;
@@ -137,6 +138,7 @@ Route::post('/blogs/{blog}/views', [BlogViewController::class, 'store'])
     ->middleware('throttle:60,1');
 
 Route::get('/knowledge-map', [KnowledgeMapController::class, 'index']);
+Route::get('/park/dopas', [ParkController::class, 'dopas']);
 
 Route::get('/thumbnails/{filename}', function (string $filename) {
     $path = "blogs/{$filename}";
