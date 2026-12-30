@@ -15,6 +15,7 @@ use App\Http\Controllers\DopaController;
 use App\Http\Controllers\BlogViewController;
 use App\Http\Controllers\AnalyticsController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\PlaylistController;
 use App\Http\Controllers\DopaTalkController;
 use App\Http\Controllers\BookmarkController;
 use App\Http\Controllers\KnowledgeMapController;
@@ -36,6 +37,7 @@ Route::get('/test', function () {
 Route::get('/users', [UserController::class, 'index']);
 Route::get('/users/{user}', [UserController::class, 'show']);
 Route::get('/users/{user}/profile', [ProfileController::class, 'show']);
+Route::get('/playlists', [PlaylistController::class, 'index']);
 
 // ログイン系
 Route::post('/register', [UserController::class, 'register']);
