@@ -91,7 +91,7 @@ class UserController extends Controller
             'icon' => $iconPath,
         ]);
     
-        Auth::login($user);
+        Auth::login($user, true);
     
         return response()->json([
             'message' => '会員登録が完了しました。',
@@ -183,8 +183,10 @@ class UserController extends Controller
             'email' => ['required', 'email'],
             'password' => ['required', 'string'],
         ]);
+        $request->validate(['remember' => ['sometimes', 'boolean']]);
 
-        if (!Auth::attempt($credentials)) {
+        // 「ログインしたままにする」を選んだときは、セッションが切れても自動でログインし直す
+        if (!Auth::attempt($credentials, $request->boolean('remember'))) {
             return response()->json([
                 'message' => 'メールアドレスまたはパスワードが正しくありません。',
             ], 401);
@@ -200,7 +202,8 @@ class UserController extends Controller
 
     public function logout(Request $request)
     {
-        Auth::guard('web')->logout();
+        // ほかの端末のログインはそのまま残す
+        Auth::guard('web')->logoutCurrentDevice();
     
         $request->session()->invalidate();
         $request->session()->regenerateToken();
