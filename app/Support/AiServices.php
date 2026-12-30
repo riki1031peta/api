@@ -49,6 +49,12 @@ class AiServices
         'meta-externalagent' => ['Meta AI', 'training'],
     ];
 
+    /** 質問に答えるために読みに来るAIの名前。引用の目安になるのはこの分だけ */
+    public static function answerBots(): array
+    {
+        return array_keys(array_filter(self::BOTS, fn ($bot) => $bot[1] === 'answer'));
+    }
+
     public static function fromReferrer(?string $referrer): ?string
     {
         $host = strtolower($referrer ?? '');
