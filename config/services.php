@@ -49,6 +49,13 @@ return [
         ),
     ],
 
+    // プッシュ通知。鍵は php artisan push:keys で作る
+    'webpush' => [
+        'public_key' => env('VAPID_PUBLIC_KEY'),
+        'private_key' => env('VAPID_PRIVATE_KEY'),
+        'subject' => env('VAPID_SUBJECT', 'https://dopa-log.com'),
+    ],
+
     'gemini' => [
         'api_key' => env('GEMINI_API_KEY'),
         // ドパの会話をサイト全体で1日に何回まで作るか（費用の上限）

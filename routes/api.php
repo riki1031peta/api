@@ -8,6 +8,7 @@ use App\Http\Controllers\CommentController;
 use App\Http\Controllers\SitemapController;
 use App\Http\Controllers\BlogImageController;
 use App\Http\Controllers\LineNotificationController;
+use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\LineAuthController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\AiRecommendController;
@@ -67,6 +68,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/blogs/{blog}/comments', [CommentController::class, 'index']);
     Route::post('/blogs/{blog}/comments', [CommentController::class, 'store']);
     Route::delete('/comments/{comment}', [CommentController::class, 'destroy']);
+
+    Route::post('/push/subscriptions', [PushSubscriptionController::class, 'store']);
+    Route::delete('/push/subscriptions', [PushSubscriptionController::class, 'destroy']);
+    Route::post('/push/test', [PushSubscriptionController::class, 'test'])->middleware('throttle:5,1');
 
     Route::get('/notifications', function (Request $request) {
         return $request->user()
@@ -139,6 +144,7 @@ Route::post('/blogs/{blog}/views', [BlogViewController::class, 'store'])
 
 Route::get('/knowledge-map', [KnowledgeMapController::class, 'index']);
 Route::get('/park/dopas', [ParkController::class, 'dopas']);
+Route::get('/push/key', [PushSubscriptionController::class, 'key']);
 
 Route::get('/thumbnails/{filename}', function (string $filename) {
     $path = "blogs/{$filename}";
