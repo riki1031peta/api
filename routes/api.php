@@ -17,6 +17,7 @@ use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\AiRecommendController;
 use App\Http\Controllers\DopaController;
 use App\Http\Controllers\BlogViewController;
+use App\Http\Controllers\AiFetchController;
 use App\Http\Controllers\AnalyticsController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PlaylistController;
@@ -151,6 +152,9 @@ Route::post(
     '/ai/recommend',
     [AiRecommendController::class, 'recommend']
 )->middleware('throttle:5,1');
+
+Route::post('/ai-fetches', [AiFetchController::class, 'store'])
+    ->middleware('throttle:120,1');
 
 Route::post('/blogs/{blog}/views', [BlogViewController::class, 'store'])
     ->middleware('throttle:60,1');

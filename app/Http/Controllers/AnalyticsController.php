@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AiFetch;
 use App\Models\Blog;
 use App\Models\BlogView;
+use App\Support\AiServices;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 class AnalyticsController extends Controller
 {
@@ -29,7 +32,7 @@ class AnalyticsController extends Controller
         $since = $firstDay->copy()->setTimezone(config('app.timezone'));
 
         $views = BlogView::where('viewed_at', '>=', $since)
-            ->get(['visitor_id', 'referrer', 'viewed_at']);
+            ->get(['blog_id', 'visitor_id', 'referrer', 'viewed_at']);
 
         $viewsByDate = $views->groupBy(
             fn ($view) => $view->viewed_at->copy()->setTimezone(self::TIMEZONE)->toDateString()
@@ -73,6 +76,90 @@ class AnalyticsController extends Controller
             'daily' => $daily,
             'referrers' => $referrers,
             'blogs' => $blogs,
+            'ai' => [
+                'visits' => $this->aiVisits($views),
+                'fetches' => $this->aiFetches($since),
+            ],
         ]);
+    }
+
+    /**
+     * AIの回答にあるリンクから読みに来た人
+     */
+    private function aiVisits(Collection $views): array
+    {
+        $visits = $views
+            ->map(fn ($view) => [
+                'service' => AiServices::fromReferrer($view->referrer),
+                'visitor_id' => $view->visitor_id,
+                'blog_id' => $view->blog_id,
+            ])
+            ->whereNotNull('service');
+
+        $counts = $visits->countBy('blog_id')->sortDesc()->take(10);
+        $titles = Blog::whereKey($counts->keys())->pluck('title', 'id');
+
+        return [
+            'views' => $visits->count(),
+            'visitors' => $visits->unique('visitor_id')->count(),
+            'services' => $visits->groupBy('service')
+                ->map(fn ($rows, $service) => [
+                    'service' => $service,
+                    'views' => $rows->count(),
+                    'visitors' => $rows->unique('visitor_id')->count(),
+                ])
+                ->sortByDesc('views')
+                ->values(),
+            'blogs' => $counts
+                ->map(fn ($count, $id) => ['id' => $id, 'title' => $titles[$id] ?? '', 'views' => $count])
+                ->values(),
+        ];
+    }
+
+    /**
+     * AIがページを読みに来た回数
+     */
+    private function aiFetches(Carbon $since): array
+    {
+        $empty = ['answer' => 0, 'search' => 0, 'training' => 0];
+        $services = [];
+
+        $bots = AiFetch::where('fetched_at', '>=', $since)
+            ->selectRaw('bot, count(*) as total')
+            ->groupBy('bot')
+            ->pluck('total', 'bot');
+
+        foreach ($bots as $bot => $total) {
+            if (! isset(AiServices::BOTS[$bot])) {
+                continue;
+            }
+            [$service, $purpose] = AiServices::BOTS[$bot];
+            $services[$service] ??= ['service' => $service, ...$empty];
+            $services[$service][$purpose] += (int) $total;
+        }
+
+        // 引用の目安になるのは、質問に答えるために読みに来た分だけ
+        $answerBots = array_keys(array_filter(AiServices::BOTS, fn ($bot) => $bot[1] === 'answer'));
+        $pages = AiFetch::where('fetched_at', '>=', $since)
+            ->whereIn('bot', $answerBots)
+            ->selectRaw('path, max(blog_id) as blog_id, count(*) as total')
+            ->groupBy('path')
+            ->orderByDesc('total')
+            ->orderBy('path')
+            ->limit(10)
+            ->get();
+        $titles = Blog::whereKey($pages->pluck('blog_id')->filter())->pluck('title', 'id');
+
+        return [
+            'answer' => collect($services)->sum('answer'),
+            'services' => collect($services)
+                ->sortByDesc(fn ($row) => [$row['answer'], $row['search'], $row['training']])
+                ->values(),
+            'pages' => $pages->map(fn ($page) => [
+                'path' => $page->path,
+                'title' => $titles[$page->blog_id] ?? null,
+                'count' => (int) $page->total,
+            ]),
+        ];
     }
 }
