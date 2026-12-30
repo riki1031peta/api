@@ -1,6 +1,9 @@
 <?php
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\AccountController;
+use App\Http\Controllers\BlockController;
 use App\Http\Controllers\BlogController;
+use App\Http\Controllers\ReportController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\AdminAuthController;
 use App\Http\Controllers\FavoriteController;
@@ -60,6 +63,16 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/blogs', [BlogController::class, 'store']);
     Route::post('/logout', [UserController::class, 'logout']);
     Route::get('/user', [UserController::class, 'me']);
+    Route::delete('/user', [AccountController::class, 'destroy'])->middleware('throttle:5,1');
+
+    Route::get('/user/blocks', [BlockController::class, 'index']);
+    Route::post('/users/{user}/block', [BlockController::class, 'store']);
+    Route::delete('/users/{user}/block', [BlockController::class, 'destroy']);
+
+    Route::post('/reports', [ReportController::class, 'store'])->middleware('throttle:10,1');
+    Route::get('/admin/reports', [ReportController::class, 'index']);
+    Route::patch('/admin/reports/{report}', [ReportController::class, 'update']);
+
     Route::patch('/user/profile-settings', [ProfileController::class, 'updateSettings']);
 
     Route::post('/blogs/{blog}/favorite', [FavoriteController::class, 'store']);

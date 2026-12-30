@@ -16,7 +16,12 @@ class AiRecommendController extends Controller
             'message' => ['required', 'string', 'max:500'],
         ]);
 
+        $blockedIds = $request->user()?->blockedUsers()->pluck('users.id');
+
         $blogs = Blog::published()
+            ->when($blockedIds?->isNotEmpty(), fn ($query) => $query->where(fn ($q) => $q
+                ->whereNull('user_id')
+                ->orWhereNotIn('user_id', $blockedIds)))
             ->with('category')
             ->latest('published_at')
             // ->limit(50)

@@ -117,6 +117,8 @@ class BlogController extends Controller
     {
         $users = User::whereNotNull('line_user_id')
             ->where('id', '!=', $user->id)
+            ->whereDoesntHave('blockedUsers', fn ($query) => $query->whereKey($user->id))
+            ->whereDoesntHave('blockers', fn ($query) => $query->whereKey($user->id))
             ->get();
 
         foreach ($users as $targetUser) {

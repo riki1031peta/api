@@ -51,6 +51,13 @@ class CommentController extends Controller
                 ->firstOrFail();
         }
 
+        // どちらがブロックしているかは伝えない
+        abort_if(
+            $user->hasBlockWith($blog->user) || $user->hasBlockWith($parent?->user),
+            403,
+            'この相手にはコメントできません。'
+        );
+
         $comment = $user->comments()->create([
             'blog_id' => $blog->id,
             'parent_id' => $parent?->id,
