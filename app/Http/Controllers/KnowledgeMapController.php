@@ -11,7 +11,7 @@ class KnowledgeMapController extends Controller
     public function index()
     {
         // Embeddingが存在する記事を取得
-        $embeddings = BlogEmbedding::with('blog:id,title,thumbnail')
+        $embeddings = BlogEmbedding::with('blog:id,title,thumbnail,user_id')
             ->get()
             ->filter(fn ($item) => $item->blog !== null);
 
@@ -20,6 +20,7 @@ class KnowledgeMapController extends Controller
             return [
                 'id' => (string) $item->blog_id,
                 'title' => $item->blog->title,
+                'user_id' => $item->blog->user_id,
                 'thumbnail' => $item->blog->thumbnail
                     ? Storage::disk('public')->url($item->blog->thumbnail)
                     : null,

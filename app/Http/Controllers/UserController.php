@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\User;
+use App\Services\AccountDeletionService;
 use Illuminate\Support\Facades\Auth;
 
 class UserController extends Controller
@@ -166,11 +167,12 @@ class UserController extends Controller
     }
 
     // ユーザー削除（管理者だけ）
-    public function destroy(Request $request, User $user)
+    public function destroy(Request $request, User $user, AccountDeletionService $service)
     {
         abort_unless($request->user()->isAdmin(), 403);
 
-        $user->delete();
+        // 公開記事は「ゲスト」作として残す（消したい記事は、先に記事の管理画面で消す）
+        $service->delete($user, keepBlogs: true);
 
         return response()->json([
             'message' => 'ユーザーを削除しました。',
@@ -215,6 +217,12 @@ class UserController extends Controller
 
     public function me(Request $request)
     {
-        return response()->json($request->user()->withPrivateFields());
+        $user = $request->user();
+
+        return response()->json([
+            ...$user->withPrivateFields()->toArray(),
+            // 一覧やコメントから、ブロックした人のものを隠すために使う
+            'blocked_user_ids' => $user->blockedUsers()->pluck('users.id'),
+        ]);
     }
 }

@@ -41,6 +41,29 @@ class User extends Authenticatable
             ->orderByPivot('created_at', 'desc');
     }
 
+    /** 自分がブロックしている人 */
+    public function blockedUsers(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'user_blocks', 'blocker_id', 'blocked_id')
+            ->withTimestamps()
+            ->orderByPivot('created_at', 'desc');
+    }
+
+    /** 自分をブロックしている人 */
+    public function blockers(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'user_blocks', 'blocked_id', 'blocker_id');
+    }
+
+    /** どちらかが相手をブロックしている */
+    public function hasBlockWith(?User $other): bool
+    {
+        return $other !== null && (
+            $this->blockedUsers()->whereKey($other->id)->exists()
+            || $this->blockers()->whereKey($other->id)->exists()
+        );
+    }
+
     /**
      * The attributes that are mass assignable.
      *

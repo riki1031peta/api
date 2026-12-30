@@ -95,7 +95,8 @@ class DopaTalkService
         $reason = match (true) {
             $starter->id === $partner->id => '自分のドパとは話せません。',
             !$starter->allow_dopa_talks => 'マイページで「ドパの会話に参加する」をオンにしてください。',
-            !$partner->allow_dopa_talks => 'このドパは会話に参加していません。',
+            // ブロックされていることが分からないように、参加していない人と同じ理由を返す
+            !$partner->allow_dopa_talks || $starter->hasBlockWith($partner) => 'このドパは会話に参加していません。',
             !$starterBlog => '記事を1本公開すると、ドパが話せるようになります。',
             !$partnerBlog => '相手がまだ記事を公開していないので、話のネタがありません。',
             default => null,

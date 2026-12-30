@@ -19,6 +19,8 @@ class FavoriteController extends Controller
     {
         $user = $request->user();
 
+        abort_if($user->hasBlockWith($blog->user), 403, 'この記事にはいいねできません。');
+
         $favorite = $user->favorites()->firstOrCreate([
             'blog_id' => $blog->id,
         ]);
