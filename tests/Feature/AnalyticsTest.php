@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AiFetch;
 use App\Models\BlogView;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -13,10 +14,20 @@ class AnalyticsTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_only_admins_can_see_analytics(): void
+    public function test_members_can_see_analytics_without_draft_titles(): void
     {
         $this->getJson('/api/admin/analytics')->assertUnauthorized();
-        $this->actingAs(User::factory()->create())->getJson('/api/admin/analytics')->assertForbidden();
+
+        $draft = User::factory()->create()->blogs()->create(['title' => '下書き', 'content' => 'a']);
+        BlogView::create(['blog_id' => $draft->id, 'visitor_id' => (string) Str::uuid(), 'referrer' => 'chatgpt.com', 'viewed_at' => now()]);
+        AiFetch::create(['bot' => 'ChatGPT-User', 'path' => "/blogs/{$draft->id}", 'blog_id' => $draft->id, 'fetched_at' => now()]);
+
+        $this->actingAs(User::factory()->create())->getJson('/api/admin/analytics')
+            ->assertOk()
+            ->assertJsonPath('total_views', 1)
+            ->assertJsonCount(0, 'blogs')
+            ->assertJsonPath('ai.visits.blogs', [])
+            ->assertJsonPath('ai.fetches.pages.0.title', null);
     }
 
     public function test_it_summarises_views_by_japanese_date(): void

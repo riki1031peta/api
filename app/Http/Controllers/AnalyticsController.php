@@ -16,12 +16,10 @@ class AnalyticsController extends Controller
     private const TIMEZONE = 'Asia/Tokyo';
 
     /**
-     * サイト全体のアクセス状況（管理者だけ）
+     * サイト全体のアクセス状況（ログインしている人だけ）
      */
     public function index(Request $request)
     {
-        abort_unless($request->user()->isAdmin(), 403);
-
         $validated = $request->validate([
             'days' => ['nullable', 'integer', 'in:7,30,90'],
         ]);
@@ -97,7 +95,8 @@ class AnalyticsController extends Controller
             ->whereNotNull('service');
 
         $counts = $visits->countBy('blog_id')->sortDesc()->take(10);
-        $titles = Blog::whereKey($counts->keys())->pluck('title', 'id');
+        // 会員にも見せるため、下書きの題名は出さない
+        $titles = Blog::published()->whereKey($counts->keys())->pluck('title', 'id');
 
         return [
             'views' => $visits->count(),
@@ -111,7 +110,8 @@ class AnalyticsController extends Controller
                 ->sortByDesc('views')
                 ->values(),
             'blogs' => $counts
-                ->map(fn ($count, $id) => ['id' => $id, 'title' => $titles[$id] ?? '', 'views' => $count])
+                ->filter(fn ($count, $id) => isset($titles[$id]))
+                ->map(fn ($count, $id) => ['id' => $id, 'title' => $titles[$id], 'views' => $count])
                 ->values(),
         ];
     }
@@ -148,7 +148,7 @@ class AnalyticsController extends Controller
             ->orderBy('path')
             ->limit(10)
             ->get();
-        $titles = Blog::whereKey($pages->pluck('blog_id')->filter())->pluck('title', 'id');
+        $titles = Blog::published()->whereKey($pages->pluck('blog_id')->filter())->pluck('title', 'id');
 
         return [
             'answer' => collect($services)->sum('answer'),
