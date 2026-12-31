@@ -11,6 +11,7 @@ class Comment extends Model
         'user_id',
         'blog_id',
         'parent_id',
+        'reply_to_id',
         'content',
     ];
 
@@ -27,6 +28,12 @@ class Comment extends Model
     public function parent()
     {
         return $this->belongsTo(Comment::class, 'parent_id');
+    }
+
+    /** 返信への返信のとき、その相手の返信 */
+    public function replyTo(): BelongsTo
+    {
+        return $this->belongsTo(Comment::class, 'reply_to_id');
     }
 
     public function replies()
