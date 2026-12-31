@@ -139,14 +139,16 @@ class SearchConsoleService
 
     private function sum(Collection $rows): array
     {
-        $impressions = $rows->sum('impressions');
+        // GoogleのAIの数字には、順位が付かない
+        $ranked = $rows->filter(fn ($row) => isset($row['position'], $row['impressions']));
+        $rankedImpressions = $ranked->sum('impressions');
 
         return [
             'clicks' => (int) $rows->sum('clicks'),
-            'impressions' => (int) $impressions,
+            'impressions' => (int) $rows->sum('impressions'),
             // 表示回数の多い行を重く見た平均の順位
-            'position' => $impressions > 0
-                ? round($rows->sum(fn ($row) => $row['position'] * $row['impressions']) / $impressions, 1)
+            'position' => $rankedImpressions > 0
+                ? round($ranked->sum(fn ($row) => $row['position'] * $row['impressions']) / $rankedImpressions, 1)
                 : null,
         ];
     }
