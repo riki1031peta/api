@@ -68,6 +68,22 @@ class FeedTest extends TestCase
         }
     }
 
+    public function test_feed_can_start_from_an_article(): void
+    {
+        $user = User::factory()->create();
+        $ids = collect(range(1, 12))->map(fn ($n) => $this->blog($user, "記事{$n}", ['published_at' => now()->subYear()])->id);
+        $draft = $this->blog($user, '下書き', ['published_at' => null]);
+        $first = $ids[7];
+
+        // もう見た記事でも、最初に出す。次のページにもう一度出ることはない
+        $url = "/api/feed?seed=3&first={$first}&seen={$first}";
+        $all = [...$this->getJson($url)->assertOk()->json('items.*.id'), ...$this->getJson("{$url}&page=2")->json('items.*.id')];
+        $this->assertSame($first, $all[0]);
+        $this->assertEqualsCanonicalizing($ids->all(), $all);
+
+        $this->assertNotContains($draft->id, $this->getJson("/api/feed?seed=3&first={$draft->id}")->assertOk()->json('items.*.id'));
+    }
+
     public function test_feed_shows_my_likes_and_only_public_dopas(): void
     {
         $writer = User::factory()->create(['allow_dopa_talks' => false]);
