@@ -103,7 +103,7 @@ class AnalyticsInsightTest extends TestCase
                 $this->row(['ラーメン 並ぶ', "https://dopa-log.com/blogs/{$draft->id}"], 0, 5, 9),
             ],
             [$this->row([$url], 2, 50, 7)],
-            [$this->row([$url], 1, 3, 2), $this->row(['https://dopa-log.com/about'], 0, 2, 2)],
+            [['keys' => [$url], 'clicks' => 1, 'impressions' => 3, 'ctr' => 0.33], ['keys' => ['https://dopa-log.com/about'], 'clicks' => 0, 'impressions' => 2, 'ctr' => 0]],
         );
 
         $user = User::factory()->create();
@@ -150,6 +150,26 @@ class AnalyticsInsightTest extends TestCase
         $this->fakeGoogle([], [], null);
         $this->actingAs(User::factory()->create())->getJson('/api/admin/analytics/search')
             ->assertOk()->assertExactJson(['status' => 'ok', 'has_ai' => false, 'queries' => [], 'pages' => []]);
+    }
+
+    public function test_search_accepts_rows_with_missing_numbers(): void
+    {
+        $this->connect();
+        $url = 'https://dopa-log.com/blogs/1';
+        // AIの行には順位が付かないことがある。0件の数字は省かれることもある
+        $this->fakeGoogle(
+            [$this->row(['12345', $url], 1, 10, 4), ['keys' => ['ドパログ', $url], 'impressions' => 3]],
+            [$this->row([$url], 1, 10, 4), ['keys' => [$url.'/'], 'impressions' => 5]],
+            [['keys' => [$url], 'impressions' => 7], ['keys' => ['https://dopa-log.com/about']]],
+        );
+        $this->actingAs(User::factory()->create())->getJson('/api/admin/analytics/search')
+            ->assertOk()
+            ->assertJsonPath('status', 'ok')
+            ->assertJsonPath('queries.0.query', '12345')
+            ->assertJsonPath('queries.1.position', null)
+            ->assertJsonPath('pages.0.position', 4)
+            ->assertJsonPath('pages.0.impressions', 15)
+            ->assertJsonPath('pages.0.ai_impressions', 7);
     }
 
     public function test_analytics_groups_search_and_ai_views_by_category(): void
