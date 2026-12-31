@@ -3,8 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Blog;
-use App\Models\BlogSlide;
-use App\Services\GeminiService;
+use App\Services\BlogSlideService;
 use Illuminate\Console\Command;
 
 class GenerateBlogSlides extends Command
@@ -15,7 +14,7 @@ class GenerateBlogSlides extends Command
 
     protected $description = '流し見用の紙芝居を、新しい記事から順にAIで作る';
 
-    public function handle(GeminiService $gemini): int
+    public function handle(BlogSlideService $slides): int
     {
         $limit = (int) $this->option('limit');
         $made = 0;
@@ -26,16 +25,10 @@ class GenerateBlogSlides extends Command
                 break;
             }
 
-            $hash = BlogSlide::hashOf($blog);
-            if (! $this->option('force') && $blog->slide?->content_hash === $hash) {
-                continue;
-            }
-
             try {
-                BlogSlide::updateOrCreate(
-                    ['blog_id' => $blog->id],
-                    [...$gemini->feedSlides($blog), 'content_hash' => $hash],
-                );
+                if (! $slides->generate($blog, (bool) $this->option('force'))) {
+                    continue;
+                }
                 $made++;
                 $this->info("完了: {$blog->id} {$blog->title}");
             } catch (\Throwable $e) {

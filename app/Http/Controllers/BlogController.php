@@ -7,6 +7,7 @@ use App\Models\Blog;
 use Intervention\Image\Laravel\Facades\Image;
 use App\Models\User;
 use App\Services\LineMessageService;
+use App\Services\BlogSlideService;
 use App\Services\GeminiService;
 use App\Services\DopaService;
 use Illuminate\Support\Facades\Log;
@@ -26,6 +27,7 @@ class BlogController extends Controller
         Request $request,  
         LineMessageService $lineMessageService,
         GeminiService $geminiService,
+        BlogSlideService $slideService,
         DopaService $dopaService,
     )
     {
@@ -98,6 +100,7 @@ class BlogController extends Controller
 
         if (!$isDraft) {
             $this->announce($blog, $user, $lineMessageService, $geminiService, $dopaService);
+            $slideService->generateLater($blog);
         }
 
         return response()->json($blog, 201);
@@ -228,6 +231,7 @@ class BlogController extends Controller
         Blog $blog,
         LineMessageService $lineMessageService,
         GeminiService $geminiService,
+        BlogSlideService $slideService,
         DopaService $dopaService,
     )
     {
@@ -287,6 +291,11 @@ class BlogController extends Controller
 
         if ($isPublishing) {
             $this->announce($blog, $request->user(), $lineMessageService, $geminiService, $dopaService);
+        }
+
+        // 公開したときと、公開中の記事の題名や本文を直したとき
+        if (! $blog->isDraft() && ($isPublishing || $blog->wasChanged(['title', 'content']))) {
+            $slideService->generateLater($blog);
         }
 
         return response()->json($blog);
