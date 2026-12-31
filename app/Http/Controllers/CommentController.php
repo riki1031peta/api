@@ -12,6 +12,9 @@ use App\Services\DopaService;
 
 class CommentController extends Controller
 {
+    // 返信先は、名前を出すのに要るものだけ返す
+    private const REPLY_TO = ['replyTo:id,user_id', 'replyTo.user:id,name'];
+
     public function index(Blog $blog)
     {
         $comments = $blog->comments()
@@ -19,6 +22,8 @@ class CommentController extends Controller
             ->with([
                 'user',
                 'replies.user',
+                ...self::REPLY_TO,
+                ...array_map(fn ($relation) => "replies.{$relation}", self::REPLY_TO),
             ])
             ->latest()
             ->get();
@@ -53,18 +58,21 @@ class CommentController extends Controller
 
         // どちらがブロックしているかは伝えない
         abort_if(
-            $user->hasBlockWith($blog->user) || $user->hasBlockWith($parent?->user),
+            $user->hasBlockWith($blog->user) || $user->hasBlockWith($parent?->user)
+                || $user->hasBlockWith($parent?->parent?->user),
             403,
             'この相手にはコメントできません。'
         );
 
         $comment = $user->comments()->create([
             'blog_id' => $blog->id,
-            'parent_id' => $parent?->id,
+            // 返信への返信も、同じ会話の中に並べる
+            'parent_id' => $parent?->parent_id ?? $parent?->id,
+            'reply_to_id' => $parent?->parent_id ? $parent->id : null,
             'content' => $validated['content'],
         ]);
 
-        $comment->load('user');
+        $comment->load(['user', ...self::REPLY_TO]);
         $owner = $blog->user;
 
         if ($parent) {
