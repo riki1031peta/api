@@ -15,7 +15,7 @@ class CheckSearchConsole extends Command
     public function handle(SearchConsoleService $searchConsole): int
     {
         if (! $searchConsole->isConfigured()) {
-            $this->error('鍵ファイルがありません。storage/app/private/search-console.json に置いてください。');
+            $this->error('まだつながっていません。管理者でログインして、アナリティクス画面の「検索」からつないでください。');
 
             return self::FAILURE;
         }

@@ -6,6 +6,7 @@ use App\Models\AiFetch;
 use App\Models\Blog;
 use App\Models\BlogView;
 use App\Models\Category;
+use App\Models\SearchConsoleConnection;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -17,31 +18,20 @@ class AnalyticsInsightTest extends TestCase
 {
     use RefreshDatabase;
 
-    private string $keyFile;
-
-    private string $publicKey;
-
     protected function setUp(): void
     {
         parent::setUp();
         Http::preventStrayRequests();
-        $this->keyFile = tempnam(sys_get_temp_dir(), 'gsc');
-        config(['services.search_console.credentials' => $this->keyFile.'.none', 'services.gemini.api_key' => 'test']);
-    }
-
-    protected function tearDown(): void
-    {
-        @unlink($this->keyFile);
-        parent::tearDown();
+        config(['services.gemini.api_key' => 'test', 'services.google.client_id' => 'client', 'services.google.client_secret' => 'secret']);
     }
 
     private function connect(): void
     {
-        $key = openssl_pkey_new(['private_key_bits' => 2048]);
-        openssl_pkey_export($key, $private);
-        $this->publicKey = openssl_pkey_get_details($key)['key'];
-        file_put_contents($this->keyFile, json_encode(['client_email' => 'reader@example.com', 'private_key' => $private]));
-        config(['services.search_console.credentials' => $this->keyFile]);
+        SearchConsoleConnection::create([
+            'user_id' => User::factory()->create()->id,
+            'site' => 'sc-domain:dopa-log.com',
+            'refresh_token' => 'saved-token',
+        ]);
     }
 
     private function row(array $keys, int $clicks, int $impressions, float $position): array
@@ -130,17 +120,8 @@ class AnalyticsInsightTest extends TestCase
             ->assertJsonPath('pages.1', ['path' => '/about', 'clicks' => 0, 'impressions' => 0, 'position' => null, 'ai_clicks' => 0, 'ai_impressions' => 2, 'blog_id' => null, 'title' => null]);
         $this->assertStringNotContainsString('秘密の下書き', json_encode($response->json(), JSON_UNESCAPED_UNICODE));
 
-        // 鍵で正しく署名できている
-        Http::assertSent(function (Request $request) {
-            if (! str_contains($request->url(), 'oauth2')) {
-                return false;
-            }
-            [$header, $claims, $signature] = explode('.', $request['assertion']);
-            $decode = fn ($value) => base64_decode(strtr($value, '-_', '+/'));
-
-            return openssl_verify("{$header}.{$claims}", $decode($signature), $this->publicKey, OPENSSL_ALGO_SHA256) === 1
-                && json_decode($decode($claims), true)['iss'] === 'reader@example.com';
-        });
+        Http::assertSent(fn (Request $request) => str_contains($request->url(), 'oauth2')
+            && $request['grant_type'] === 'refresh_token' && $request['refresh_token'] === 'saved-token');
         Http::assertSent(fn (Request $request) => str_contains($request->url(), '/sites/sc-domain%3Adopa-log.com/searchAnalytics/query'));
 
         // 2回目はGoogleに問い合わせない

@@ -56,11 +56,13 @@ return [
         'subject' => env('VAPID_SUBJECT', 'https://dopa-log.com'),
     ],
 
-    // Google Search Console。credentials はサービスアカウントの鍵（JSONファイル）の場所で、
-    // 指定がなければ storage/app/private/search-console.json を使う
-    'search_console' => [
-        'credentials' => env('SEARCH_CONSOLE_CREDENTIALS'),
-        'site' => env('SEARCH_CONSOLE_SITE', 'sc-domain:dopa-log.com'),
+    // 自分のGoogleアカウントでSearch Consoleとつなぐための、OAuthクライアント
+    'google' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        'redirect_uri' => env('GOOGLE_REDIRECT_URI', 'https://api.dopa-log.com/api/search-console/callback'),
+        // つなぎ終わったあとに戻る画面
+        'return_url' => env('GOOGLE_RETURN_URL', 'https://dopa-log.com/admin/analytics'),
     ],
 
     'gemini' => [

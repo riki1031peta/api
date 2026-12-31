@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Exceptions\GoogleReconnectException;
 use App\Models\Blog;
+use App\Models\SearchConsoleConnection;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -15,11 +17,7 @@ use Illuminate\Support\Facades\Log;
  */
 class SearchConsoleService
 {
-    private const TOKEN_URL = 'https://oauth2.googleapis.com/token';
-
     private const API_URL = 'https://www.googleapis.com/webmasters/v3/sites';
-
-    private const SCOPE = 'https://www.googleapis.com/auth/webmasters.readonly';
 
     /** 数字は1日単位でしか変わらないため、しばらく使い回す */
     private const CACHE_HOURS = 6;
@@ -29,13 +27,15 @@ class SearchConsoleService
 
     private const MAX_QUERIES = 300;
 
+    public function __construct(private GoogleOAuthService $google) {}
+
     public function isConfigured(): bool
     {
-        return is_file($this->credentialsPath());
+        return SearchConsoleConnection::exists();
     }
 
     /**
-     * status は ok / not_configured / forbidden / error
+     * status は ok / not_configured / reconnect / forbidden / error
      *
      * @return array{status: string, queries?: array, pages?: array, has_ai?: bool}
      */
@@ -61,15 +61,23 @@ class SearchConsoleService
     /** 設定の確認用。うまくいかなければ例外を投げる */
     public function check(): int
     {
-        return $this->query($this->accessToken(), 28, ['PAGE'])->count();
+        $connection = SearchConsoleConnection::firstOrFail();
+
+        return $this->query($connection->site, $this->google->accessToken($connection), 28, ['PAGE'])->count();
     }
 
     private function fetchReport(int $days): array
     {
         try {
-            $token = $this->accessToken();
-            $queryRows = $this->query($token, $days, ['QUERY', 'PAGE']);
-            $pageRows = $this->query($token, $days, ['PAGE']);
+            $connection = SearchConsoleConnection::firstOrFail();
+            $site = $connection->site;
+            $token = $this->google->accessToken($connection);
+            $queryRows = $this->query($site, $token, $days, ['QUERY', 'PAGE']);
+            $pageRows = $this->query($site, $token, $days, ['PAGE']);
+        } catch (GoogleReconnectException $e) {
+            Log::warning('Search Consoleのつなぎ直しが必要', ['error' => $e->getMessage()]);
+
+            return ['status' => 'reconnect'];
         } catch (\Throwable $e) {
             Log::warning('Search Consoleの読み込みに失敗', ['error' => $e->getMessage()]);
             $forbidden = $e instanceof RequestException && in_array($e->response->status(), [401, 403], true);
@@ -79,7 +87,7 @@ class SearchConsoleService
 
         // GoogleのAIの分だけ取れなくても、ほかの数字は出す
         try {
-            $aiRows = $this->query($token, $days, ['PAGE'], 'GENERATIVE_AI');
+            $aiRows = $this->query($site, $token, $days, ['PAGE'], 'GENERATIVE_AI');
         } catch (\Throwable $e) {
             Log::warning('Search ConsoleのAIの数字の読み込みに失敗', ['error' => $e->getMessage()]);
             $aiRows = null;
@@ -168,14 +176,14 @@ class SearchConsoleService
         return $report;
     }
 
-    private function query(string $token, int $days, array $dimensions, string $scope = 'OVERALL'): Collection
+    private function query(string $site, string $token, int $days, array $dimensions, string $scope = 'OVERALL'): Collection
     {
         // Search Consoleの日付は太平洋時間
         $today = Carbon::now('America/Los_Angeles');
 
         return collect(Http::timeout(15)
             ->withToken($token)
-            ->post(self::API_URL.'/'.rawurlencode(config('services.search_console.site')).'/searchAnalytics/query', [
+            ->post(self::API_URL.'/'.rawurlencode($site).'/searchAnalytics/query', [
                 'startDate' => $today->copy()->subDays($days - 1)->toDateString(),
                 'endDate' => $today->toDateString(),
                 'dimensions' => $dimensions,
@@ -185,42 +193,5 @@ class SearchConsoleService
             ])
             ->throw()
             ->json('rows', []));
-    }
-
-    /** サービスアカウントの鍵で署名して、短い間だけ使えるトークンをもらう */
-    private function accessToken(): string
-    {
-        $credentials = json_decode((string) file_get_contents($this->credentialsPath()), true);
-
-        if (empty($credentials['client_email']) || empty($credentials['private_key'])) {
-            throw new \RuntimeException('Search Consoleの鍵ファイルの中身が正しくありません。');
-        }
-
-        $encode = fn (string $value) => rtrim(strtr(base64_encode($value), '+/', '-_'), '=');
-        $unsigned = $encode(json_encode(['alg' => 'RS256', 'typ' => 'JWT'])).'.'.$encode(json_encode([
-            'iss' => $credentials['client_email'],
-            'scope' => self::SCOPE,
-            'aud' => self::TOKEN_URL,
-            'iat' => time(),
-            'exp' => time() + 3600,
-        ]));
-
-        if (! openssl_sign($unsigned, $signature, $credentials['private_key'], OPENSSL_ALGO_SHA256)) {
-            throw new \RuntimeException('Search Consoleの鍵で署名できませんでした。');
-        }
-
-        return Http::timeout(15)
-            ->asForm()
-            ->post(self::TOKEN_URL, [
-                'grant_type' => 'urn:ietf:params:oauth:grant-type:jwt-bearer',
-                'assertion' => $unsigned.'.'.$encode($signature),
-            ])
-            ->throw()
-            ->json('access_token') ?? throw new \RuntimeException('Googleのトークンを取れませんでした。');
-    }
-
-    private function credentialsPath(): string
-    {
-        return config('services.search_console.credentials') ?: storage_path('app/private/search-console.json');
     }
 }

@@ -9,6 +9,7 @@ use App\Http\Controllers\AdminAuthController;
 use App\Http\Controllers\FavoriteController;
 use App\Http\Controllers\CommentController;
 use App\Http\Controllers\MentionController;
+use App\Http\Controllers\SearchConsoleController;
 use App\Http\Controllers\SitemapController;
 use App\Http\Controllers\BlogImageController;
 use App\Http\Controllers\LineNotificationController;
@@ -52,6 +53,7 @@ Route::post('/register', [UserController::class, 'register']);
 Route::post('/login', [UserController::class, 'login']);
 
 Route::get('/line/callback', [LineAuthController::class, 'callback']);
+Route::get('/search-console/callback', [SearchConsoleController::class, 'callback']);
 
 Route::get('/categories', [CategoryController::class, 'index']);
 
@@ -137,6 +139,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/admin/analytics', [AnalyticsController::class, 'index']);
     Route::get('/admin/analytics/search', [AnalyticsController::class, 'search']);
     Route::get('/admin/analytics/insights', [AnalyticsController::class, 'insights']);
+
+    Route::post('/admin/search-console/connect', [SearchConsoleController::class, 'connect']);
+    Route::delete('/admin/search-console', [SearchConsoleController::class, 'disconnect']);
 
     Route::get('/user/drafts', [BlogController::class, 'drafts']);
     Route::get('/user/bookmarks', [BookmarkController::class, 'index']);
