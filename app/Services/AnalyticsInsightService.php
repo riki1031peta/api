@@ -141,7 +141,7 @@ class AnalyticsInsightService
             ->map(fn ($row, $id) => [
                 'id' => $id,
                 '題名' => $blogs[$id]->title,
-                'カテゴリ' => $blogs[$id]->category?->name ?? 'なし',
+                'カテゴリ' => $blogs[$id]->getRelationValue('category')?->name ?? 'なし',
                 '冒頭' => mb_substr(trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($blogs[$id]->content), ENT_QUOTES | ENT_HTML5, 'UTF-8'))), 0, 150),
                 ...$row,
             ]);

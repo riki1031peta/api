@@ -1,0 +1,110 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Blog;
+use App\Models\BlogSlide;
+use App\Models\Category;
+use App\Models\Dopa;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+class FeedTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Http::preventStrayRequests();
+    }
+
+    private function blog(User $user, string $title, array $attributes = []): Blog
+    {
+        return $user->blogs()->create(['title' => $title, 'content' => '<p>本文</p>', 'published_at' => now(), ...$attributes]);
+    }
+
+    private function fakeGemini(array $result): void
+    {
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::response([
+            'candidates' => [['content' => ['parts' => [['text' => json_encode($result)]]]]],
+        ])]);
+    }
+
+    public function test_feed_pages_do_not_overlap_and_skip_drafts(): void
+    {
+        $user = User::factory()->create();
+        $ids = collect(range(1, 18))->map(fn ($i) => $this->blog($user, "記事{$i}", ['published_at' => now()->subDays($i * 2)])->id);
+        $this->blog($user, '下書き', ['published_at' => null]);
+
+        $pages = collect([1, 2, 3])->map(fn ($page) => $this->getJson("/api/feed?seed=7&page={$page}")->assertOk());
+        $this->assertSame([2, 3, null], $pages->map->json('next_page')->all());
+        $this->assertEqualsCanonicalizing($ids->all(), $pages->flatMap(fn ($page) => array_column($page->json('items'), 'id'))->all());
+
+        $order = fn ($seed) => array_column($this->getJson("/api/feed?seed={$seed}")->json('items'), 'id');
+        $this->assertSame($order(7), $order(7));
+        $this->assertNotSame($order(7), $order(8));
+        $this->getJson('/api/feed')->assertUnprocessable();
+    }
+
+    public function test_feed_shows_my_likes_and_only_public_dopas(): void
+    {
+        $writer = User::factory()->create(['allow_dopa_talks' => false]);
+        Dopa::create(['user_id' => $writer->id, 'experience' => 0, 'level' => 1, 'stage' => 'egg', 'type' => 'normal', 'name' => 'ひみつの名前']);
+        $category = Category::create(['name' => 'グルメ', 'color' => '#ff2b80']);
+        $blog = $this->blog($writer, '記事', ['category_id' => $category->id]);
+        $me = User::factory()->create();
+        $me->favorites()->create(['blog_id' => $blog->id]);
+        $me->bookmarkedBlogs()->attach($blog->id);
+
+        $this->getJson('/api/feed?seed=1')->assertOk()
+            ->assertJsonPath('items.0.is_favorited', false)
+            ->assertJsonPath('items.0.is_bookmarked', false)
+            ->assertJsonPath('items.0.favorites_count', 1)
+            ->assertJsonPath('items.0.dopa', null)
+            ->assertJsonPath('items.0.category', ['id' => $category->id, 'name' => 'グルメ', 'color' => '#ff2b80'])
+            ->assertJsonPath('items.0.user', ['id' => $writer->id, 'name' => $writer->name, 'icon' => null]);
+
+        $writer->forceFill(['allow_dopa_talks' => true])->save();
+        $response = $this->actingAs($me)->getJson('/api/feed?seed=1')->assertOk()
+            ->assertJsonPath('items.0.is_favorited', true)
+            ->assertJsonPath('items.0.is_bookmarked', true)
+            ->assertJsonPath('items.0.dopa', ['stage' => 'egg', 'type' => 'normal']);
+        $this->assertStringNotContainsString('ひみつの名前', json_encode($response->json(), JSON_UNESCAPED_UNICODE));
+    }
+
+    public function test_command_makes_slides_once_and_edits_make_them_stale(): void
+    {
+        $user = User::factory()->create();
+        $blog = $this->blog($user, '新しい記事');
+        $this->blog($user, '古い記事', ['published_at' => now()->subDay()]);
+        $this->blog($user, '下書き', ['published_at' => null]);
+        $this->fakeGemini(['tone' => 'fun', 'texts' => ['2時間並んだ', '', '寒かった', 'でも…', '4枚目', '5枚目']]);
+
+        $this->artisan('blogs:generate-slides', ['--limit' => 1])->assertSuccessful();
+        $this->assertSame([$blog->id], BlogSlide::pluck('blog_id')->all());
+        $this->artisan('blogs:generate-slides')->assertSuccessful();
+        $this->artisan('blogs:generate-slides')->assertSuccessful();
+        Http::assertSentCount(2);
+
+        $slides = fn () => collect($this->getJson('/api/feed?seed=1')->json('items'))->firstWhere('id', $blog->id)['slides'];
+        $this->assertSame(['tone' => 'fun', 'texts' => ['2時間並んだ', '寒かった', 'でも…', '4枚目']], $slides());
+
+        $blog->update(['content' => '<p>書き直した</p>']);
+        $this->assertNull($slides());
+
+        $blog->delete();
+        $this->assertDatabaseMissing('blog_slides', ['blog_id' => $blog->id]);
+    }
+
+    public function test_command_reports_broken_answers(): void
+    {
+        $this->blog(User::factory()->create(), '記事');
+        $this->fakeGemini(['tone' => 'fun', 'texts' => 'こわれた返事']);
+        $this->artisan('blogs:generate-slides')->assertFailed();
+        $this->assertDatabaseCount('blog_slides', 0);
+    }
+}

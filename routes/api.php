@@ -24,6 +24,7 @@ use App\Http\Controllers\PlaylistController;
 use App\Http\Controllers\ParkController;
 use App\Http\Controllers\DopaTalkController;
 use App\Http\Controllers\BookmarkController;
+use App\Http\Controllers\FeedController;
 use App\Http\Controllers\KnowledgeMapController;
 use App\Http\Controllers\TiktokLinkController;
 use Illuminate\Http\Request;
@@ -144,6 +145,8 @@ Route::get('/blogs/{blog}', [BlogController::class, 'show']);
 // Route::post('/blogs', [BlogController::class, 'store']);
 Route::put('/blogs/{blog}', [BlogController::class, 'update']);
 Route::delete('/blogs/{blog}', [BlogController::class, 'destroy']);
+
+Route::get('/feed', [FeedController::class, 'index']);
 
 Route::get('/dopa-talks', [DopaTalkController::class, 'index']);
 Route::get('/dopa-talks/{id}', [DopaTalkController::class, 'show'])->whereNumber('id');
