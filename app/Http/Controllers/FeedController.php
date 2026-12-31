@@ -24,10 +24,15 @@ class FeedController extends Controller
         $validated = $request->validate([
             'seed' => ['required', 'integer', 'min:0', 'max:2147483647'],
             'page' => ['nullable', 'integer', 'min:1', 'max:1000'],
+            // もう見た記事の番号（カンマ区切り）
+            'seen' => ['nullable', 'string', 'max:6000', 'regex:/\A\d+(,\d+)*\z/'],
         ]);
         $page = (int) ($validated['page'] ?? 1);
 
-        $ids = $this->shuffledIds((int) $validated['seed']);
+        $ids = $this->shuffledIds(
+            (int) $validated['seed'],
+            array_flip(explode(',', $validated['seen'] ?? '')),
+        );
         $pageIds = array_slice($ids, ($page - 1) * self::PER_PAGE, self::PER_PAGE);
         $userId = $request->user()?->id;
 
@@ -48,7 +53,8 @@ class FeedController extends Controller
         ]);
     }
 
-    private function shuffledIds(int $seed): array
+    /** @param  array<int|string, int>  $seen  もう見た記事の番号をキーにした配列。後ろに回す */
+    private function shuffledIds(int $seed, array $seen): array
     {
         $random = new Randomizer(new Mt19937($seed));
         $newSince = now()->subDays(self::NEW_DAYS);
@@ -58,9 +64,10 @@ class FeedController extends Controller
             ->get(['id', 'published_at'])
             ->map(fn (Blog $blog) => [
                 'id' => $blog->id,
+                'seen' => isset($seen[$blog->id]) ? 1 : 0,
                 'order' => $random->getInt(0, 1_000_000) * ($blog->published_at->gte($newSince) ? 0.4 : 1),
             ])
-            ->sortBy([['order', 'asc'], ['id', 'asc']])
+            ->sortBy([['seen', 'asc'], ['order', 'asc'], ['id', 'asc']])
             ->pluck('id')
             ->all();
     }

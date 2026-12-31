@@ -50,6 +50,24 @@ class FeedTest extends TestCase
         $this->getJson('/api/feed')->assertUnprocessable();
     }
 
+    public function test_seen_articles_come_last(): void
+    {
+        $user = User::factory()->create();
+        $new = collect(range(1, 10))->map(fn ($n) => $this->blog($user, "新しい{$n}")->id);
+        $old = collect(range(1, 5))->map(fn ($n) => $this->blog($user, "古い{$n}", ['published_at' => now()->subYear()])->id);
+
+        // 見た記事は、新しくても、まだ見ていない古い記事より後ろに回る
+        $seen = $new->implode(',').',99999';
+        $first = $this->getJson("/api/feed?seed=5&seen={$seen}")->assertOk()->json('items.*.id');
+        $second = $this->getJson("/api/feed?seed=5&page=2&seen={$seen}")->assertOk()->json('items.*.id');
+        $this->assertEqualsCanonicalizing($old->all(), array_slice($first, 0, 5));
+        $this->assertEqualsCanonicalizing($new->merge($old)->all(), [...$first, ...$second]);
+
+        foreach (['abc', '1,,2', '1,2,', "1\n", str_repeat('1,', 3001).'1'] as $bad) {
+            $this->getJson('/api/feed?'.http_build_query(['seed' => 5, 'seen' => $bad.'x']))->assertUnprocessable();
+        }
+    }
+
     public function test_feed_shows_my_likes_and_only_public_dopas(): void
     {
         $writer = User::factory()->create(['allow_dopa_talks' => false]);
