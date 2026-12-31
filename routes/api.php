@@ -130,6 +130,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/blogs/{blog}/views/visitors', [BlogViewController::class, 'visitors']);
 
     Route::get('/admin/analytics', [AnalyticsController::class, 'index']);
+    Route::get('/admin/analytics/search', [AnalyticsController::class, 'search']);
+    Route::get('/admin/analytics/insights', [AnalyticsController::class, 'insights']);
 
     Route::get('/user/drafts', [BlogController::class, 'drafts']);
     Route::get('/user/bookmarks', [BookmarkController::class, 'index']);

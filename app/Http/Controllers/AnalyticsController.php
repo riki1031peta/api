@@ -5,7 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\AiFetch;
 use App\Models\Blog;
 use App\Models\BlogView;
+use App\Services\AnalyticsInsightService;
+use App\Services\SearchConsoleService;
 use App\Support\AiServices;
+use App\Support\SearchEngines;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -20,11 +23,7 @@ class AnalyticsController extends Controller
      */
     public function index(Request $request)
     {
-        $validated = $request->validate([
-            'days' => ['nullable', 'integer', 'in:7,30,90'],
-        ]);
-        $days = (int) ($validated['days'] ?? 30);
-
+        $days = $this->days($request);
         $firstDay = Carbon::now(self::TIMEZONE)->startOfDay()->subDays($days - 1);
         // DBの日時はアプリのタイムゾーンで保存されている
         $since = $firstDay->copy()->setTimezone(config('app.timezone'));
@@ -51,12 +50,13 @@ class AnalyticsController extends Controller
         $referrers = $views
             ->countBy(fn ($view) => $view->referrer ?? '(unknown)')
             ->sortDesc()
-            ->take(10)
+            ->take(50)
             ->map(fn ($count, $referrer) => ['referrer' => $referrer, 'views' => $count])
             ->values();
 
         $blogs = Blog::published()
-            ->select('id', 'title')
+            ->select('id', 'title', 'category_id')
+            ->with('category')
             ->withCount([
                 'viewLogs as period_views' => fn ($query) => $query->where('viewed_at', '>=', $since),
                 'comments',
@@ -64,7 +64,6 @@ class AnalyticsController extends Controller
             ])
             ->orderByDesc('period_views')
             ->orderByDesc('id')
-            ->limit(20)
             ->get();
 
         return response()->json([
@@ -73,12 +72,67 @@ class AnalyticsController extends Controller
             'unique_visitors' => $views->unique('visitor_id')->count(),
             'daily' => $daily,
             'referrers' => $referrers,
-            'blogs' => $blogs,
+            'blogs' => $blogs->map->only(['id', 'title', 'period_views', 'comments_count', 'favorites_count']),
+            'categories' => $this->categories($views, $blogs),
             'ai' => [
                 'visits' => $this->aiVisits($views),
                 'fetches' => $this->aiFetches($since),
             ],
         ]);
+    }
+
+    /**
+     * Googleで検索された言葉と、検索に出ている記事
+     */
+    public function search(Request $request, SearchConsoleService $searchConsole)
+    {
+        return response()->json($searchConsole->report($this->days($request)));
+    }
+
+    /**
+     * 検索やAIから見られている記事の傾向と、次に書く記事の案
+     */
+    public function insights(AnalyticsInsightService $insights)
+    {
+        return response()->json($insights->today());
+    }
+
+    private function days(Request $request): int
+    {
+        $validated = $request->validate([
+            'days' => ['nullable', 'integer', 'in:7,30,90'],
+        ]);
+
+        return (int) ($validated['days'] ?? 30);
+    }
+
+    /**
+     * カテゴリごとに、検索やAIからどれだけ見られているか
+     */
+    private function categories(Collection $views, Collection $blogs): array
+    {
+        $names = $blogs->mapWithKeys(fn ($blog) => [$blog->id => $blog->category?->name ?? 'カテゴリなし']);
+        $rows = $names->countBy()->map(fn ($count, $name) => [
+            'name' => $name,
+            'blogs' => $count,
+            'views' => 0,
+            'search_views' => 0,
+            'ai_views' => 0,
+        ])->all();
+
+        foreach ($views as $view) {
+            if (! $name = $names[$view->blog_id] ?? null) {
+                continue;
+            }
+            $rows[$name]['views']++;
+            if (AiServices::fromReferrer($view->referrer)) {
+                $rows[$name]['ai_views']++;
+            } elseif (SearchEngines::matches($view->referrer)) {
+                $rows[$name]['search_views']++;
+            }
+        }
+
+        return collect($rows)->sortByDesc('search_views')->values()->all();
     }
 
     /**
@@ -94,7 +148,7 @@ class AnalyticsController extends Controller
             ])
             ->whereNotNull('service');
 
-        $counts = $visits->countBy('blog_id')->sortDesc()->take(10);
+        $counts = $visits->countBy('blog_id')->sortDesc()->take(50);
         // 会員にも見せるため、下書きの題名は出さない
         $titles = Blog::published()->whereKey($counts->keys())->pluck('title', 'id');
 
@@ -138,15 +192,13 @@ class AnalyticsController extends Controller
             $services[$service][$purpose] += (int) $total;
         }
 
-        // 引用の目安になるのは、質問に答えるために読みに来た分だけ
-        $answerBots = array_keys(array_filter(AiServices::BOTS, fn ($bot) => $bot[1] === 'answer'));
         $pages = AiFetch::where('fetched_at', '>=', $since)
-            ->whereIn('bot', $answerBots)
+            ->whereIn('bot', AiServices::answerBots())
             ->selectRaw('path, max(blog_id) as blog_id, count(*) as total')
             ->groupBy('path')
             ->orderByDesc('total')
             ->orderBy('path')
-            ->limit(10)
+            ->limit(50)
             ->get();
         $titles = Blog::published()->whereKey($pages->pluck('blog_id')->filter())->pluck('title', 'id');
 

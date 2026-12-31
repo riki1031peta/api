@@ -56,6 +56,13 @@ return [
         'subject' => env('VAPID_SUBJECT', 'https://dopa-log.com'),
     ],
 
+    // Google Search Console。credentials はサービスアカウントの鍵（JSONファイル）の場所で、
+    // 指定がなければ storage/app/private/search-console.json を使う
+    'search_console' => [
+        'credentials' => env('SEARCH_CONSOLE_CREDENTIALS'),
+        'site' => env('SEARCH_CONSOLE_SITE', 'sc-domain:dopa-log.com'),
+    ],
+
     'gemini' => [
         'api_key' => env('GEMINI_API_KEY'),
         // ドパの会話をサイト全体で1日に何回まで作るか（費用の上限）
