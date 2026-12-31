@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Models\Category;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Blog extends Model
@@ -95,6 +96,11 @@ class Blog extends Model
     public function category()
     {
         return $this->belongsTo(Category::class);
+    }
+
+    public function slide(): HasOne
+    {
+        return $this->hasOne(BlogSlide::class);
     }
 
     public function bookmarkedBy(): BelongsToMany

@@ -193,7 +193,8 @@ class AnalyticsInsightTest extends TestCase
 
     public function test_insights_are_made_once_a_day_from_public_articles(): void
     {
-        $blogs = collect(['ラーメン', 'カフェ', '映画'])->map(fn ($title) => $this->blog($title));
+        $category = Category::create(['name' => 'グルメ', 'color' => '#ffffff']);
+        $blogs = collect(['ラーメン', 'カフェ', '映画'])->map(fn ($title) => $this->blog($title, ['category_id' => $category->id]));
         $draft = $this->blog('秘密の下書き', ['published_at' => null]);
         $blogs->push($draft)->each(fn ($blog) => $this->addView($blog, 'www.google.com'));
         AiFetch::create(['bot' => 'ChatGPT-User', 'path' => "/blogs/{$blogs[1]->id}", 'blog_id' => $blogs[1]->id, 'fetched_at' => now()]);
@@ -206,6 +207,7 @@ class AnalyticsInsightTest extends TestCase
             ->assertJsonPath('ideas', [['title' => '案', 'reason' => '理由', 'points' => ['a', 'b']]]);
         Http::assertSent(fn (Request $request) => str_contains($request->body(), 'AIが回答のために開いた回数')
             || str_contains(json_encode($request->data(), JSON_UNESCAPED_UNICODE), 'AIが回答のために開いた回数'));
+        Http::assertSent(fn (Request $request) => str_contains(json_encode($request->data(), JSON_UNESCAPED_UNICODE), 'グルメ'));
         Http::assertNotSent(fn (Request $request) => str_contains(json_encode($request->data(), JSON_UNESCAPED_UNICODE), '秘密の下書き'));
 
         $blogs[0]->update(['published_at' => null]);
