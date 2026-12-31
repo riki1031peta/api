@@ -118,6 +118,41 @@ class FeedTest extends TestCase
         $this->assertDatabaseMissing('blog_slides', ['blog_id' => $blog->id]);
     }
 
+    public function test_publishing_makes_slides_after_the_response(): void
+    {
+        $this->withoutDefer();
+        $this->fakeGemini(['tone' => 'fun', 'texts' => ['ツカミ', '見どころ']]);
+        $user = User::factory()->create();
+        $slideRequests = fn () => Http::recorded(fn (Request $request) => str_contains(json_encode($request->data(), JSON_UNESCAPED_UNICODE), '紙芝居'))->count();
+
+        // 下書きでは作らず、公開したときに作る
+        $id = $this->actingAs($user)->postJson('/api/blogs', ['title' => '下書き', 'content' => '<p>本文</p>', 'draft' => true])->assertCreated()->json('id');
+        $this->assertSame(0, $slideRequests());
+        $this->putJson("/api/blogs/{$id}", ['title' => '公開', 'content' => '<p>本文</p>', 'draft' => false])->assertOk();
+        $this->assertSame(['ツカミ', '見どころ'], BlogSlide::firstWhere('blog_id', $id)->texts);
+        $this->assertSame(1, $slideRequests());
+
+        // 中身が変わらない保存では作り直さず、書き直したら作り直す
+        $this->putJson("/api/blogs/{$id}", ['title' => '公開', 'content' => '<p>本文</p>'])->assertOk();
+        $this->assertSame(1, $slideRequests());
+        $this->putJson("/api/blogs/{$id}", ['title' => '公開', 'content' => '<p>書き直した</p>'])->assertOk();
+        $this->assertSame(2, $slideRequests());
+        $this->assertSame(BlogSlide::hashOf(Blog::find($id)), BlogSlide::firstWhere('blog_id', $id)->content_hash);
+
+        // はじめから公開したとき
+        $id = $this->postJson('/api/blogs', ['title' => 'すぐ公開', 'content' => '<p>本文</p>'])->assertCreated()->json('id');
+        $this->assertDatabaseHas('blog_slides', ['blog_id' => $id]);
+    }
+
+    public function test_publishing_works_when_slides_fail(): void
+    {
+        $this->withoutDefer();
+        Http::fake(['*' => Http::response([], 403)]);
+        $this->actingAs(User::factory()->create())->postJson('/api/blogs', ['title' => '記事', 'content' => '<p>本文</p>'])->assertCreated();
+        $this->assertDatabaseCount('blogs', 1);
+        $this->assertDatabaseCount('blog_slides', 0);
+    }
+
     public function test_command_reports_broken_answers(): void
     {
         $this->blog(User::factory()->create(), '記事');
