@@ -9,6 +9,7 @@ use App\Services\LineMessageService;
 use App\Models\Comment;
 use App\Notifications\CommentReplied;
 use App\Services\DopaService;
+use App\Services\MentionService;
 
 class CommentController extends Controller
 {
@@ -21,7 +22,9 @@ class CommentController extends Controller
             ->whereNull('parent_id')
             ->with([
                 'user',
+                'mentions',
                 'replies.user',
+                'replies.mentions',
                 ...self::REPLY_TO,
                 ...array_map(fn ($relation) => "replies.{$relation}", self::REPLY_TO),
             ])
@@ -36,6 +39,7 @@ class CommentController extends Controller
         Blog $blog,
         LineMessageService $lineMessageService,
         DopaService $dopaService,
+        MentionService $mentionService,
     )
     {
         $validated = $request->validate([
@@ -45,6 +49,9 @@ class CommentController extends Controller
                 'integer',
                 'exists:comments,id',
             ],
+            // 「@名前」で呼んだ人
+            'mentions' => ['nullable', 'array', 'max:'.MentionService::MAX_PER_COMMENT],
+            'mentions.*' => ['integer'],
         ]);
 
         $user = $request->user();
@@ -72,7 +79,9 @@ class CommentController extends Controller
             'content' => $validated['content'],
         ]);
 
-        $comment->load(['user', ...self::REPLY_TO]);
+        $mentionService->attach($comment, $user, $validated['mentions'] ?? []);
+
+        $comment->load(['user', 'mentions', ...self::REPLY_TO]);
         $owner = $blog->user;
 
         if ($parent) {
@@ -113,6 +122,9 @@ class CommentController extends Controller
                 );
             }
         }
+
+        // 返信やコメントの通知が届く人には、重ねて知らせない
+        $mentionService->notify($comment, $blog, $user, [$parent ? $parent->user_id : $blog->user_id]);
 
         $dopa = $dopaService->getOrCreate($request->user());
 

@@ -8,6 +8,7 @@ use App\Http\Controllers\UserController;
 use App\Http\Controllers\AdminAuthController;
 use App\Http\Controllers\FavoriteController;
 use App\Http\Controllers\CommentController;
+use App\Http\Controllers\MentionController;
 use App\Http\Controllers\SitemapController;
 use App\Http\Controllers\BlogImageController;
 use App\Http\Controllers\LineNotificationController;
@@ -81,6 +82,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/blogs/{blog}/favorite', [FavoriteController::class, 'destroy']);
 
     Route::get('/blogs/{blog}/comments', [CommentController::class, 'index']);
+    // ほかの回数制限と数が混ざらないように、名前を付ける
+    Route::get('/blogs/{blog}/mention-candidates', [MentionController::class, 'index'])
+        ->middleware('throttle:120,1,mentions');
     Route::post('/blogs/{blog}/comments', [CommentController::class, 'store']);
     Route::delete('/comments/{comment}', [CommentController::class, 'destroy']);
 
