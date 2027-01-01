@@ -16,8 +16,8 @@ class FeedController extends Controller
     /** この日数以内の記事は、少し出やすくする */
     private const NEW_DAYS = 14;
 
-    /** まだ見ていない動画があるうちは、この件数に1本は動画を出す */
-    private const VIDEO_EVERY = 5;
+    /** 動画があるうちは、この件数に1本は動画を出す */
+    private const VIDEO_EVERY = 3;
 
     /**
      * 流し見用に、記事をまぜて少しずつ返す（未ログインでも見られる）。
@@ -77,19 +77,18 @@ class FeedController extends Controller
             ])
             ->sortBy([['rest', 'asc'], ['seen', 'asc'], ['order', 'asc'], ['id', 'asc']]);
 
-        // 最初に出す記事と、もう見た記事の順番は変えない
-        [$fresh, $others] = $blogs->partition(fn (array $blog) => $blog['rest'] === 1 && $blog['seen'] === 0);
-        [$top, $seenBlogs] = $others->partition(fn (array $blog) => $blog['rest'] === 0);
+        // 最初に出す記事は、先頭のままにする
+        [$top, $others] = $blogs->partition(fn (array $blog) => $blog['rest'] === 0);
 
         return [
             ...$top->pluck('id'),
-            ...$this->bringVideosForward($fresh->pluck('id')->all(), $random),
-            ...$seenBlogs->pluck('id'),
+            ...$this->bringVideosForward($others->pluck('id')->all(), $random),
         ];
     }
 
     /**
-     * 動画のない区切りに、後ろにある動画を1本ずつ持ってくる。区切りの中の何番目に出るかは毎回変わる
+     * 動画のない区切りに、後ろにある動画を1本ずつ持ってくる。区切りの中の何番目に出るかは毎回変わる。
+     * もう見た動画も、まだ見ていない動画のあとに続けて出す（リールを開くたびに、動画が前のほうにあるように）
      *
      * @param  list<int>  $ids
      * @return list<int>
