@@ -17,6 +17,7 @@ use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\LineAuthController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\AiRecommendController;
+use App\Http\Controllers\DopaChatController;
 use App\Http\Controllers\DopaController;
 use App\Http\Controllers\BlogViewController;
 use App\Http\Controllers\AiFetchController;
@@ -128,6 +129,9 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('/dopa', [DopaController::class, 'show']);
     Route::patch('/dopa', [DopaController::class, 'update']);
+    Route::get('/dopa/chat', [DopaChatController::class, 'show']);
+    Route::post('/dopa/chat', [DopaChatController::class, 'store'])->middleware('throttle:10,1,dopa-chat');
+    Route::delete('/dopa/chat', [DopaChatController::class, 'destroy']);
 
     Route::post('/users/{user}/dopa-talk', [DopaTalkController::class, 'store'])
         ->middleware('throttle:5,1');
