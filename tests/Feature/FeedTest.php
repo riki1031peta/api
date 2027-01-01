@@ -6,6 +6,7 @@ use App\Models\Blog;
 use App\Models\BlogSlide;
 use App\Models\Category;
 use App\Models\Dopa;
+use App\Models\ReelRequest;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -175,5 +176,51 @@ class FeedTest extends TestCase
         $this->fakeGemini(['tone' => 'fun', 'texts' => 'こわれた返事']);
         $this->artisan('blogs:generate-slides')->assertFailed();
         $this->assertDatabaseCount('blog_slides', 0);
+    }
+
+    public function test_videos_come_a_little_earlier(): void
+    {
+        $user = User::factory()->create();
+        $ids = collect(range(1, 40))->map(fn ($i) => $this->blog($user, "記事{$i}", ['published_at' => now()->subDays(30)])->id);
+        $addVideo = fn (int $id, $publishedAt) => (new ReelRequest)->forceFill([
+            'blog_id' => $id, 'requested_at' => now(), 'status' => 'done', 'video_path' => "reels/{$id}.mp4", 'video_published_at' => $publishedAt,
+        ])->save();
+        $videos = $ids->slice(0, 3)->values();
+        $videos->each(fn ($id) => $addVideo($id, now()));
+        $addVideo($hidden = $ids[10], null);
+
+        $order = function (string $query) {
+            $result = [];
+            for ($page = 1; $page; $page = $response['next_page']) {
+                $response = $this->getJson("/api/feed?{$query}&page={$page}")->assertOk()->json();
+                array_push($result, ...array_column($response['items'], 'id'));
+            }
+
+            return $result;
+        };
+        $positions = fn (array $order, $targets) => collect($targets)->map(fn ($id) => array_search($id, $order, true))->sort()->values();
+
+        $firstPlaces = [];
+        $hiddenPlaces = [];
+        foreach (range(1, 15) as $seed) {
+            $list = $order("seed={$seed}");
+            // 何ページかに分けて読み込んでも、重なりも抜けもない
+            $this->assertEqualsCanonicalizing($ids->all(), $list);
+            $places = $positions($list, $videos);
+            foreach ($places as $i => $place) {
+                $this->assertLessThan(5 * ($i + 1), $place);
+            }
+            $firstPlaces[] = $places[0];
+            $hiddenPlaces[] = array_search($hidden, $list, true);
+        }
+        // いつも先頭に出るわけではない。公開前の動画は、ふつうの記事と同じ
+        $this->assertGreaterThan(2, count(array_unique($firstPlaces)));
+        $this->assertGreaterThan(20, max($hiddenPlaces));
+
+        // もう見た動画は後ろに回り、指定した記事は先頭のまま
+        $list = $order("seed=1&first={$ids[20]}&seen={$videos[0]},{$videos[1]}");
+        $this->assertSame($ids[20], $list[0]);
+        $this->assertEqualsCanonicalizing([$videos[0], $videos[1]], array_slice($list, -2));
+        $this->assertLessThan(6, array_search($videos[2], $list, true));
     }
 }
