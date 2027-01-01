@@ -69,5 +69,7 @@ return [
         'api_key' => env('GEMINI_API_KEY'),
         // ドパの会話をサイト全体で1日に何回まで作るか（費用の上限）
         'dopa_talk_daily_limit' => (int) env('DOPA_TALK_DAILY_LIMIT', 50),
+        // 自分のドパとの会話を、サイト全体で1日に何回まで返すか（費用の上限）
+        'dopa_chat_daily_limit' => (int) env('DOPA_CHAT_DAILY_LIMIT', 300),
     ],
 ];
