@@ -103,6 +103,11 @@ class Blog extends Model
         return $this->hasOne(BlogSlide::class);
     }
 
+    public function reelRequest(): HasOne
+    {
+        return $this->hasOne(ReelRequest::class);
+    }
+
     public function bookmarkedBy(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'bookmarks')->withTimestamps();
