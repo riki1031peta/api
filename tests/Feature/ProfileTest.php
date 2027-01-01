@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -92,6 +94,11 @@ class ProfileTest extends TestCase
             'spotify path' => [['spotify' => 'https://open.spotify.com/playlist/abc/../../x']],
             'apple library' => [['apple_music' => 'https://music.apple.com/jp/library/playlist/p.abc']],
             'apple lookalike' => [['apple_music' => 'https://evil.example/music.apple.com/jp/playlist/pl.u-abc']],
+            'soundcloud track' => [['soundcloud' => 'https://soundcloud.com/dopa/track']],
+            'soundcloud secret' => [['soundcloud' => 'https://soundcloud.com/dopa/sets/mix/s-AbC123']],
+            'soundcloud lookalike' => [['soundcloud' => 'https://soundcloud.com.evil.example/dopa/sets/mix']],
+            'soundcloud short lookalike' => [['soundcloud' => 'https://on.soundcloud.com@evil.example/abc']],
+            'soundcloud array' => [['soundcloud' => ['https://soundcloud.com/dopa/sets/mix']]],
             'unknown key' => [['foo' => 'https://example.com']],
         ];
     }
@@ -110,6 +117,48 @@ class ProfileTest extends TestCase
         $this->save($user, ['social_links' => ['spotify' => 'https://spotify.link/abc']])
             ->assertUnprocessable()
             ->assertJsonFragment(['SpotifyのプレイリストのURL（https://open.spotify.com/playlist/...）を入力してください。']);
+    }
+
+    #[DataProvider('soundcloudLinks')]
+    public function test_soundcloud_links_are_normalized(string $url): void
+    {
+        Http::preventStrayRequests();
+        Http::fake(['on.soundcloud.com/AbC123' => Http::response('', 302, [
+            'Location' => 'https://soundcloud.com/dopa_1/sets/my-mix?si=abc&utm_source=clipboard',
+        ])]);
+        $user = User::factory()->create();
+
+        $this->save($user, ['social_links' => ['soundcloud' => $url]])->assertOk();
+        $this->assertSame(['soundcloud' => 'https://soundcloud.com/dopa_1/sets/my-mix'], $user->fresh()->social_links);
+    }
+
+    public static function soundcloudLinks(): array
+    {
+        return [
+            'pc' => ['https://soundcloud.com/dopa_1/sets/my-mix?si=abc&utm_source=clipboard'],
+            'mobile' => ['https://m.soundcloud.com/dopa_1/sets/my-mix/'],
+            'app' => ['https://on.soundcloud.com/AbC123'],
+        ];
+    }
+
+    public function test_bad_soundcloud_short_links_are_rejected(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            'on.soundcloud.com/outside' => Http::response('', 302, ['Location' => 'http://169.254.169.254/latest']),
+            'on.soundcloud.com/track' => Http::response('', 302, ['Location' => 'https://soundcloud.com/dopa/track']),
+            'on.soundcloud.com/none' => Http::response('ok'),
+            'on.soundcloud.com/loop' => Http::response('', 302, ['Location' => 'https://on.soundcloud.com/loop']),
+            'on.soundcloud.com/down' => fn () => throw new ConnectionException('timeout'),
+        ]);
+        $user = User::factory()->create();
+
+        foreach (['outside', 'track', 'none', 'loop', 'down'] as $path) {
+            $this->save($user, ['social_links' => ['soundcloud' => "https://on.soundcloud.com/{$path}"]])
+                ->assertUnprocessable()
+                ->assertJsonFragment(['SoundCloudの公開プレイリストのURL（https://soundcloud.com/ユーザー名/sets/...）を入力してください。']);
+        }
+        $this->assertNull($user->fresh()->social_links);
     }
 
     public function test_long_bio_is_rejected(): void

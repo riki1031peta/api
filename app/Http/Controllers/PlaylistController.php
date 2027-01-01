@@ -6,7 +6,7 @@ use App\Models\User;
 
 class PlaylistController extends Controller
 {
-    private const SERVICES = ['spotify', 'apple_music'];
+    private const SERVICES = ['spotify', 'apple_music', 'soundcloud'];
 
     private const LIMIT = 100;
 

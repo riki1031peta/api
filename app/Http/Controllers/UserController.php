@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\Models\User;
 use App\Services\AccountDeletionService;
+use App\Services\SoundcloudLinkService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 
@@ -20,6 +21,7 @@ class UserController extends Controller
         // プレイリスト（プロフィールに公式プレーヤーで表示する）
         'spotify' => '~^https://open\.spotify\.com/(intl-[a-z-]+/)?playlist/[A-Za-z0-9]+/?(\?|\z)~',
         'apple_music' => '~^https://music\.apple\.com/[a-z]{2}/playlist/([^/?#]+/)?pl\.[A-Za-z0-9-]+/?(\?|\z)~',
+        'soundcloud' => '~^https://soundcloud\.com/[\w-]+/sets/[\w-]+\z~',
     ];
 
     private function socialLinkRules(): array
@@ -121,10 +123,17 @@ class UserController extends Controller
     //     return response()->json($user);
     // }
 
-    public function update(Request $request, User $user)
+    public function update(Request $request, User $user, SoundcloudLinkService $soundcloud)
     {
         if ($request->user()->id !== $user->id && !$request->user()->isAdmin()) {
             abort(403);
+        }
+
+        // 短縮URLなどをそろえてから確かめる。そろえられないものは、そのまま下の確認ではじく
+        $links = $request->input('social_links');
+        if (is_array($links) && is_string($links['soundcloud'] ?? null)) {
+            $links['soundcloud'] = $soundcloud->playlistUrl($links['soundcloud']) ?? $links['soundcloud'];
+            $request->merge(['social_links' => $links]);
         }
 
         $validated = $request->validate([
@@ -139,6 +148,7 @@ class UserController extends Controller
             'bio.max' => '一言コメントは100文字以内で入力してください。',
             'social_links.spotify.regex' => 'SpotifyのプレイリストのURL（https://open.spotify.com/playlist/...）を入力してください。',
             'social_links.apple_music.regex' => 'Apple MusicのプレイリストのURL（https://music.apple.com/jp/playlist/...）を入力してください。',
+            'social_links.soundcloud.regex' => 'SoundCloudの公開プレイリストのURL（https://soundcloud.com/ユーザー名/sets/...）を入力してください。',
             'social_links.*.url' => 'リンクは https:// から始まるURLで入力してください。',
             'social_links.*.regex' => 'リンクのURLが、選んだSNSのものではないようです。',
             'social_links.*.max' => 'リンクのURLが長すぎます。',
