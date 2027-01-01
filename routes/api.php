@@ -63,6 +63,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/users', [UserController::class, 'store']);
     Route::put('/users/{user}', [UserController::class, 'update']);
     Route::delete('/users/{user}', [UserController::class, 'destroy']);
+    Route::patch('/admin/users/{user}/visitor-access', [UserController::class, 'updateVisitorAccess']);
 
     Route::post('/line/test', [LineNotificationController::class, 'test']);
     Route::get('/line/connect', [LineAuthController::class, 'connect']);

@@ -92,6 +92,9 @@ class User extends Authenticatable
         ...self::PRIVATE_FIELDS,
     ];
 
+    /** 記事の閲覧者を見られる範囲（管理者はいつも全部見られる） */
+    public const VISITOR_ACCESS = ['own', 'all'];
+
     /** プロフィールの項目を公開するかどうかの設定 */
     public const PROFILE_SETTINGS = [
         'show_last_login',
@@ -111,6 +114,7 @@ class User extends Authenticatable
         'email',
         'email_verified_at',
         'role',
+        'visitor_access',
         'line_user_id',
     ];
 

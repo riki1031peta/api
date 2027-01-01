@@ -55,6 +55,7 @@ class AnalyticsTest extends TestCase
             ->assertJsonPath('blogs.0.period_views', 2);
         $this->assertEqualsCanonicalizing(['www.google.com', '(unknown)'], array_column($response->json('referrers'), 'referrer'));
 
+        $author->forceFill(['visitor_access' => 'own'])->save();
         $this->actingAs($author)->getJson("/api/blogs/{$blog->id}/views/stats")
             ->assertOk()->assertJsonPath('total_views', 2);
     }
