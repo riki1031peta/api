@@ -20,6 +20,11 @@ class BlogController extends Controller
 {
     use AuthorizesRequests;
 
+    /** 一覧に必要な項目 */
+    private const LIGHT_COLUMNS = ['id', 'user_id', 'category_id', 'title', 'author', 'thumbnail', 'views', 'published_at'];
+
+    private const EXCERPT_LENGTH = 100;
+
     /**
      * ブログ作成
      */
@@ -191,8 +196,35 @@ class BlogController extends Controller
         if ($request->filled('category_id')) {
             $query->where('category_id', $request->input('category_id'));
         }
-    
+
+        // 一覧に並べるだけの画面には、本文を付けずに返す（excerptは、本文の冒頭だけ付ける）
+        $view = $request->query('view');
+
+        if (in_array($view, ['light', 'excerpt'], true)) {
+            return $query
+                ->setEagerLoads([])
+                ->with(['user:id,name', 'category:id,name,color'])
+                ->latest('published_at')
+                ->get([...self::LIGHT_COLUMNS, ...($view === 'excerpt' ? ['content'] : [])])
+                ->map(fn (Blog $blog) => [
+                    ...$blog->only(self::LIGHT_COLUMNS),
+                    'user' => $blog->user?->only(['id', 'name']),
+                    'category' => $blog->getRelationValue('category')?->only(['id', 'name', 'color']),
+                    ...($view === 'excerpt' ? ['excerpt' => mb_substr($blog->plainText(), 0, self::EXCERPT_LENGTH)] : []),
+                ]);
+        }
+
         return $query->latest('published_at')->get();
+    }
+
+    /**
+     * 公開している記事の本文（文章だけ）。一覧の画面で、本文まで検索するときに読み込む
+     */
+    public function texts()
+    {
+        return Blog::published()
+            ->get(['id', 'content'])
+            ->map(fn (Blog $blog) => ['id' => $blog->id, 'text' => $blog->plainText()]);
     }
 
     /**

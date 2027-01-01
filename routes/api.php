@@ -166,6 +166,7 @@ Route::middleware('auth:sanctum')->group(function () {
 });
 
 Route::get('/blogs', [BlogController::class, 'index']);
+Route::get('/blogs/texts', [BlogController::class, 'texts']);
 Route::get('/blogs/{blog}', [BlogController::class, 'show']);
 // Route::post('/blogs', [BlogController::class, 'store']);
 Route::put('/blogs/{blog}', [BlogController::class, 'update']);
