@@ -208,19 +208,29 @@ class FeedTest extends TestCase
             $this->assertEqualsCanonicalizing($ids->all(), $list);
             $places = $positions($list, $videos);
             foreach ($places as $i => $place) {
-                $this->assertLessThan(5 * ($i + 1), $place);
+                $this->assertLessThan(3 * ($i + 1), $place);
             }
             $firstPlaces[] = $places[0];
             $hiddenPlaces[] = array_search($hidden, $list, true);
         }
         // いつも先頭に出るわけではない。公開前の動画は、ふつうの記事と同じ
-        $this->assertGreaterThan(2, count(array_unique($firstPlaces)));
+        $this->assertSame(3, count(array_unique($firstPlaces)));
         $this->assertGreaterThan(20, max($hiddenPlaces));
 
-        // もう見た動画は後ろに回り、指定した記事は先頭のまま
-        $list = $order("seed=1&first={$ids[20]}&seen={$videos[0]},{$videos[1]}");
+        // もう見た動画も前のほうに出るが、まだ見ていない動画が先。指定した記事は先頭のまま
+        $list = $order("seed=1&first={$ids[20]}&seen={$videos[0]},{$videos[1]},{$ids[30]}");
         $this->assertSame($ids[20], $list[0]);
-        $this->assertEqualsCanonicalizing([$videos[0], $videos[1]], array_slice($list, -2));
-        $this->assertLessThan(6, array_search($videos[2], $list, true));
+        $this->assertLessThan(4, array_search($videos[2], $list, true));
+        foreach ($positions($list, [$videos[0], $videos[1]]) as $i => $place) {
+            $this->assertGreaterThanOrEqual(3 * ($i + 1) + 1, $place);
+            $this->assertLessThan(3 * ($i + 2) + 1, $place);
+        }
+        // 動画ではない記事は、見たら後ろに回る
+        $this->assertSame($ids[30], end($list));
+
+        // 全部見たあとでも、開くたびに動画が前に出る
+        $list = $order('seed=2&seen='.$ids->implode(','));
+        $this->assertEqualsCanonicalizing($ids->all(), $list);
+        $this->assertLessThan(9, $positions($list, $videos)->max());
     }
 }
