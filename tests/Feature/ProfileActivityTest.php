@@ -163,4 +163,21 @@ class ProfileActivityTest extends TestCase
             }
         }
     }
+
+    public function test_only_admin_can_see_everyones_last_login_in_user_list(): void
+    {
+        $this->freezeSecond();
+        // 本人がプロフィールで非公開にしていても、管理者には見える
+        $user = User::factory()->create();
+        $user->forceFill(['last_login_at' => now(), 'show_last_login' => false])->save();
+        $admin = User::factory()->create();
+        $admin->forceFill(['role' => 'admin'])->save();
+
+        $this->actingAs($user)->getJson('/api/users')->assertOk()->assertJsonMissingPath('0.last_login_at');
+
+        $users = collect($this->actingAs($admin)->getJson('/api/users')->assertOk()->json())->keyBy('id');
+        $this->assertEquals(now(), \Illuminate\Support\Carbon::parse($users[$user->id]['last_login_at']));
+        $this->assertArrayHasKey('last_login_at', $users[$admin->id]);
+        $this->assertNull($users[$admin->id]['last_login_at']);
+    }
 }
