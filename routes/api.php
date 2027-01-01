@@ -3,6 +3,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\BlockController;
 use App\Http\Controllers\BlogController;
+use App\Http\Controllers\ReelRequestController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\AdminAuthController;
@@ -78,6 +79,16 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/reports', [ReportController::class, 'store'])->middleware('throttle:10,1');
     Route::get('/admin/reports', [ReportController::class, 'index']);
     Route::patch('/admin/reports/{report}', [ReportController::class, 'update']);
+
+    Route::get('/blogs/{blog}/reel-request', [ReelRequestController::class, 'show']);
+    Route::post('/blogs/{blog}/reel-request', [ReelRequestController::class, 'store'])
+        ->middleware('throttle:10,1,reel-request');
+    Route::delete('/blogs/{blog}/reel-request', [ReelRequestController::class, 'destroy']);
+    Route::get('/admin/reel-requests', [ReelRequestController::class, 'index']);
+    Route::patch('/admin/reel-requests/{reelRequest}', [ReelRequestController::class, 'update']);
+    Route::post('/admin/reel-requests/{reelRequest}/video', [ReelRequestController::class, 'storeVideo']);
+    Route::delete('/admin/reel-requests/{reelRequest}/video', [ReelRequestController::class, 'destroyVideo']);
+    Route::post('/admin/reel-requests/{reelRequest}/publish', [ReelRequestController::class, 'publish']);
 
     Route::patch('/user/profile-settings', [ProfileController::class, 'updateSettings']);
 

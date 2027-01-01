@@ -40,7 +40,7 @@ class FeedController extends Controller
         $userId = $request->user()?->id;
 
         $blogs = Blog::published()
-            ->with(['user.dopa', 'category', 'slide'])
+            ->with(['user.dopa', 'category', 'slide', 'reelRequest'])
             ->withCount(['favorites', 'comments'])
             ->withExists([
                 'favorites as is_favorited' => fn ($query) => $query->where('user_id', $userId ?? 0),
@@ -92,6 +92,7 @@ class FeedController extends Controller
             'user' => $blog->user?->only(['id', 'name', 'icon']),
             'dopa' => $dopa ? ['stage' => (string) $dopa->stage, 'type' => $dopa->type] : null,
             'slides' => $isFresh ? ['tone' => $slide->tone, 'texts' => $slide->texts] : null,
+            'video' => $blog->reelRequest?->video_published_at ? $blog->reelRequest->video_path : null,
         ];
     }
 }

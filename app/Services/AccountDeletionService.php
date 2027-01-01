@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Blog;
+use App\Models\ReelRequest;
 use App\Models\User;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Collection;
@@ -29,6 +30,9 @@ class AccountDeletionService
         $files = DB::transaction(function () use ($user, $keepBlogs) {
             // 下書きは誰も開けなくなるため、いつも消す
             $deleted = $user->blogs()->when($keepBlogs, fn ($query) => $query->whereNull('published_at'))->get();
+            $videos = ReelRequest::whereIn('blog_id', $deleted->modelKeys())->whereNotNull('video_path')->pluck('video_path');
+            // 残す記事でも、申請に書いた要望は本人の文なので消す
+            ReelRequest::whereIn('blog_id', $user->blogs()->select('id'))->update(['note' => null]);
             Blog::whereKey($deleted->modelKeys())->delete();
 
             // updated_at は記事の更新日として見せているため、変えない
@@ -47,6 +51,7 @@ class AccountDeletionService
 
             return $this->contentImages($deleted)
                 ->merge($deleted->pluck('thumbnail'))
+                ->merge($videos)
                 ->push($icon)
                 ->filter()
                 ->unique()

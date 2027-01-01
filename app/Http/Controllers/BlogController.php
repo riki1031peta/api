@@ -312,7 +312,13 @@ class BlogController extends Controller
             Storage::disk('public')->delete($blog->thumbnail);
         }
 
+        $video = $blog->reelRequest?->video_path;
+
         $blog->delete();
+
+        if ($video) {
+            Storage::disk('public')->delete($video);
+        }
 
         return response()->json([
             'message' => '記事を削除しました。'
