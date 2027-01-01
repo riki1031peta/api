@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Blog;
 use App\Models\BlogSlide;
+use App\Models\ReelRequest;
 use Illuminate\Http\Request;
 use Random\Engine\Mt19937;
 use Random\Randomizer;
@@ -14,6 +15,9 @@ class FeedController extends Controller
 
     /** この日数以内の記事は、少し出やすくする */
     private const NEW_DAYS = 14;
+
+    /** まだ見ていない動画があるうちは、この件数に1本は動画を出す */
+    private const VIDEO_EVERY = 5;
 
     /**
      * 流し見用に、記事をまぜて少しずつ返す（未ログインでも見られる）。
@@ -62,7 +66,7 @@ class FeedController extends Controller
         $random = new Randomizer(new Mt19937($seed));
         $newSince = now()->subDays(self::NEW_DAYS);
 
-        return Blog::published()
+        $blogs = Blog::published()
             ->orderBy('id')
             ->get(['id', 'published_at'])
             ->map(fn (Blog $blog) => [
@@ -71,9 +75,46 @@ class FeedController extends Controller
                 'seen' => isset($seen[$blog->id]) ? 1 : 0,
                 'order' => $random->getInt(0, 1_000_000) * ($blog->published_at->gte($newSince) ? 0.4 : 1),
             ])
-            ->sortBy([['rest', 'asc'], ['seen', 'asc'], ['order', 'asc'], ['id', 'asc']])
-            ->pluck('id')
-            ->all();
+            ->sortBy([['rest', 'asc'], ['seen', 'asc'], ['order', 'asc'], ['id', 'asc']]);
+
+        // 最初に出す記事と、もう見た記事の順番は変えない
+        [$fresh, $others] = $blogs->partition(fn (array $blog) => $blog['rest'] === 1 && $blog['seen'] === 0);
+        [$top, $seenBlogs] = $others->partition(fn (array $blog) => $blog['rest'] === 0);
+
+        return [
+            ...$top->pluck('id'),
+            ...$this->bringVideosForward($fresh->pluck('id')->all(), $random),
+            ...$seenBlogs->pluck('id'),
+        ];
+    }
+
+    /**
+     * 動画のない区切りに、後ろにある動画を1本ずつ持ってくる。区切りの中の何番目に出るかは毎回変わる
+     *
+     * @param  list<int>  $ids
+     * @return list<int>
+     */
+    private function bringVideosForward(array $ids, Randomizer $random): array
+    {
+        $videos = ReelRequest::whereNotNull('video_published_at')->pluck('blog_id')->flip()->all();
+
+        for ($start = 0; $start < count($ids); $start += self::VIDEO_EVERY) {
+            $next = null;
+            for ($i = $start; $i < count($ids); $i++) {
+                if (isset($videos[$ids[$i]])) {
+                    $next = $i;
+                    break;
+                }
+            }
+
+            if ($next === null) break;
+            if ($next < $start + self::VIDEO_EVERY) continue;
+
+            [$video] = array_splice($ids, $next, 1);
+            array_splice($ids, $start + $random->getInt(0, self::VIDEO_EVERY - 1), 0, [$video]);
+        }
+
+        return $ids;
     }
 
     private function toArray(Blog $blog): array
