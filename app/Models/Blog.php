@@ -38,6 +38,14 @@ class Blog extends Model
         $query->whereNotNull('published_at');
     }
 
+    /** 本文のHTMLから、見えている文章だけを取り出す */
+    public function plainText(): string
+    {
+        $text = preg_replace(['#<(script|style)\b.*?</\1>#is', '/<[^>]*>/'], ' ', $this->content ?? '');
+
+        return trim(preg_replace('/\s+/u', ' ', html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+    }
+
     public function isDraft(): bool
     {
         return $this->published_at === null;
