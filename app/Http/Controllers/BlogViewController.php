@@ -72,12 +72,11 @@ class BlogViewController extends Controller
     }
 
     /**
-     * 閲覧状況のサマリー（書き手だけ）
+     * 閲覧状況のサマリー（管理者と、管理者が許可した人だけ）
      */
     public function stats(Request $request, Blog $blog)
     {
-        // $this->ensureAdmin($request);
-        $this->authorize('update', $blog);
+        $this->authorize('viewVisitors', $blog);
 
         $logs = $blog->viewLogs();
 
@@ -90,12 +89,11 @@ class BlogViewController extends Controller
     }
 
     /**
-     * 誰が何回見に来たか（書き手だけ）
+     * 誰が何回見に来たか（管理者と、管理者が許可した人だけ）
      */
     public function visitors(Request $request, Blog $blog)
     {
-        // $this->ensureAdmin($request);
-        $this->authorize('update', $blog);
+        $this->authorize('viewVisitors', $blog);
 
         // ログインユーザー：ユーザーごとに集計
         $members = BlogView::where('blog_id', $blog->id)
@@ -132,10 +130,5 @@ class BlogViewController extends Controller
             'members' => $members,
             'guests'  => $guests,
         ]);
-    }
-
-    private function ensureAdmin(Request $request): void
-    {
-        abort_unless($request->user()?->role === 'admin', 403);
     }
 }

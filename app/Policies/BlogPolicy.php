@@ -47,6 +47,15 @@ class BlogPolicy
     {
         return $user->isAdmin() || $user->id === $blog->user_id;
     }
+
+    /** 記事を誰が見たかを見られるか。管理者が、人ごとに範囲を決める */
+    public function viewVisitors(User $user, Blog $blog): bool
+    {
+        return $user->isAdmin()
+            || $user->visitor_access === 'all'
+            || ($user->visitor_access === 'own' && $user->id === $blog->user_id);
+    }
+
     /**
      * Determine whether the user can restore the model.
      */

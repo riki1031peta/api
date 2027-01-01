@@ -84,4 +84,37 @@ class UserPermissionTest extends TestCase
     {
         array_walk_recursive($json, fn ($value, $key) => $this->assertNotContains($key, self::PRIVATE_FIELDS));
     }
+
+    public function test_admins_choose_who_can_see_article_visitors(): void
+    {
+        $member = User::factory()->create();
+        $own = $member->blogs()->create(['title' => 'a', 'content' => 'a', 'published_at' => now()]);
+        $other = User::factory()->create()->blogs()->create(['title' => 'b', 'content' => 'b', 'published_at' => now()]);
+        $admin = User::factory()->create(['role' => 'admin']);
+        $url = "/api/admin/users/{$member->id}/visitor-access";
+
+        $this->patchJson($url, ['visitor_access' => 'all'])->assertUnauthorized();
+        $this->actingAs($member)->patchJson($url, ['visitor_access' => 'all'])->assertForbidden();
+        // プロフィールの更新に混ぜても変わらない
+        $this->putJson("/api/users/{$member->id}", ['name' => 'n', 'email' => $member->email, 'visitor_access' => 'all'])->assertOk();
+        $this->assertNull($member->fresh()->visitor_access);
+
+        $this->actingAs($admin);
+        $this->patchJson($url, ['visitor_access' => 'x'])->assertUnprocessable();
+        $this->patchJson($url, [])->assertUnprocessable();
+
+        foreach ([[null, 403, 403], ['own', 200, 403], ['all', 200, 200], [null, 403, 403]] as [$access, $ownStatus, $otherStatus]) {
+            $this->actingAs($admin)->patchJson($url, ['visitor_access' => $access])->assertOk()->assertJsonPath('visitor_access', $access);
+            $this->actingAs($member->fresh());
+            foreach (['stats', 'visitors'] as $page) {
+                $this->getJson("/api/blogs/{$own->id}/views/{$page}")->assertStatus($ownStatus);
+                $this->getJson("/api/blogs/{$other->id}/views/{$page}")->assertStatus($otherStatus);
+            }
+            $this->getJson('/api/user')->assertJsonPath('visitor_access', $access);
+        }
+
+        $this->actingAs($admin)->getJson("/api/blogs/{$own->id}/views/visitors")->assertOk();
+        // ほかの人には、誰が見られるかを見せない
+        $this->assertArrayNotHasKey('visitor_access', $this->actingAs($member)->getJson('/api/users')->json('0'));
+    }
 }

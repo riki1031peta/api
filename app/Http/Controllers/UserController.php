@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use App\Models\User;
 use App\Services\AccountDeletionService;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 
 class UserController extends Controller
 {
@@ -164,6 +165,20 @@ class UserController extends Controller
             'message' => 'ユーザー情報を更新しました。',
             'user' => $user->fresh()->withPrivateFields(),
         ]);
+    }
+
+    // 記事の閲覧者を見られる範囲を変える（管理者だけ）
+    public function updateVisitorAccess(Request $request, User $user)
+    {
+        abort_unless($request->user()->isAdmin(), 403);
+
+        $validated = $request->validate([
+            'visitor_access' => ['present', 'nullable', Rule::in(User::VISITOR_ACCESS)],
+        ]);
+
+        $user->forceFill($validated)->save();
+
+        return response()->json($user->only(['id', 'visitor_access']));
     }
 
     // ユーザー削除（管理者だけ）
